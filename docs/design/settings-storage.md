@@ -49,7 +49,9 @@ function, `SettingsCommit.TrySaveAndApply` bound by `App.ShowSettings` to the st
 coordinator's `ApplySettings` and the log. That function writes first and applies second, so
 settings are never in force that the next start would not read back; on a write refusal
 (`RegistryRefusal.IsWriteRefusal`) it writes the log line, applies nothing and returns
-`false`, and the window shows its complaint and stays open with what was typed. Any other
+`false`, and the window shows its complaint and stays open with what was typed. That
+complaint, like the one about a box, goes with the next edit of any box or change of any
+checkbox (`OnAnyTextChanged`, `OnSwitchToggled`, `OnPauseToggled`). Any other
 exception is not caught and ends in the crash handler. The eight values are written one by
 one with no rollback. A refusal that comes from the key's permissions comes at the first
 value, before anything is written: `WindowsRegistryStore.SetString` opens the key for writing

@@ -24,6 +24,9 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 
 ### Fixed
 
+- In Settings, the message about a refused Save now goes away when a checkbox is ticked or
+  unticked, as it did when a box was edited. Unticking the reminder whose box was refused used
+  to leave the message on screen until the next Save (R-043; ADR 0090).
 - After the clock is set back (by hand, or by a time sync), the unlock reminder appears again
   at the next unlock, and the tray tooltip goes on following a call or full screen. Both
   stopped until the clock had caught up with the time it was moved back from (R-011, R-034).

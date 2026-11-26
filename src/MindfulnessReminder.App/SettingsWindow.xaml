@@ -75,7 +75,9 @@
         <CheckBox Grid.Row="0"
                   x:Name="UnlockCheck"
                   Content="Remind me when I unlock the computer"
-                  FontWeight="SemiBold" />
+                  FontWeight="SemiBold"
+                  Checked="OnSwitchToggled"
+                  Unchecked="OnSwitchToggled" />
 
         <StackPanel Grid.Row="1"
                     Margin="24,2,0,0"
@@ -112,7 +114,9 @@
                   x:Name="EnabledCheck"
                   Margin="0,18,0,0"
                   Content="Remind me while I work"
-                  FontWeight="SemiBold" />
+                  FontWeight="SemiBold"
+                  Checked="OnSwitchToggled"
+                  Unchecked="OnSwitchToggled" />
 
         <!--
             Requirement: with the feature switched off the interval and the message must read
