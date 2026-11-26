@@ -63,6 +63,11 @@ public partial class SettingsWindow : Window
 
         InitializeComponent();
 
+        // Never taller than the screen: what is above the buttons scrolls instead (R-042).
+        // The work area is the primary monitor's, the one known before the window has a
+        // handle; on a second monitor that is smaller the window can still be too tall.
+        MaxHeight = SystemParameters.WorkArea.Height;
+
         UnlockCheck.IsChecked = current.UnlockEnabled;
         UnlockMessageBox.Text = current.UnlockMessage;
 
@@ -111,6 +116,9 @@ public partial class SettingsWindow : Window
         var pauseForMicrophone = PauseMicrophoneCheck.IsChecked == true;
         var pauseForFullScreen = PauseFullScreenCheck.IsChecked == true;
 
+        // The boxes are read from the top of the window down, so that the one a refusal names
+        // is the first that does not read, not one further down (R-043).
+
         // The messages follow the rule the numbers do, below: only a reminder that is
         // switched on needs a usable one. A blank box with its reminder switched off falls
         // back to the default text rather than standing in the way of the save.
@@ -123,28 +131,6 @@ public partial class SettingsWindow : Window
             }
 
             unlockMessage = ReminderSettings.DefaultMessage;
-        }
-
-        if (!TryReadMessage(IdleMessageBox, out var idleMessage))
-        {
-            if (idleEnabled)
-            {
-                Refuse(MessageComplaint, IdleMessageBox);
-                return;
-            }
-
-            idleMessage = ReminderSettings.DefaultMessage;
-        }
-
-        if (!TryReadMessage(PeriodicMessageBox, out var periodicMessage))
-        {
-            if (enabled)
-            {
-                Refuse(MessageComplaint, PeriodicMessageBox);
-                return;
-            }
-
-            periodicMessage = ReminderSettings.DefaultMessage;
         }
 
         if (!TryReadIdleMinutes(out var idleMinutes))
@@ -167,6 +153,17 @@ public partial class SettingsWindow : Window
             idleMinutes = ReminderSettings.DefaultIdleMinutes;
         }
 
+        if (!TryReadMessage(IdleMessageBox, out var idleMessage))
+        {
+            if (idleEnabled)
+            {
+                Refuse(MessageComplaint, IdleMessageBox);
+                return;
+            }
+
+            idleMessage = ReminderSettings.DefaultMessage;
+        }
+
         if (!TryReadInterval(out var minutes))
         {
             // Only an enabled feature needs a usable number. Switching the feature off with
@@ -186,6 +183,17 @@ public partial class SettingsWindow : Window
             }
 
             minutes = ReminderSettings.DefaultIntervalMinutes;
+        }
+
+        if (!TryReadMessage(PeriodicMessageBox, out var periodicMessage))
+        {
+            if (enabled)
+            {
+                Refuse(MessageComplaint, PeriodicMessageBox);
+                return;
+            }
+
+            periodicMessage = ReminderSettings.DefaultMessage;
         }
 
         if (!TryReadRetry(out var seconds))

@@ -24,7 +24,12 @@ Three parts, in the order the data passes through them:
 - `LastInputReading.FromTickCounts` (Core) puts the 32-bit stamp on the 64-bit count. The
   stamp is the 32 low bits of the count at the input and starts over every 49.7 days, so the
   distance is taken in 32 bits, where the wrap cancels out. A distance of half the range or
-  more is not a wait but a stamp ahead of the count, and reads as an input now.
+  more is not a wait but a stamp that cannot be placed, and reads as `NoInput`: a reading whose
+  last input is 0, the start of Windows. So does a call that failed. No stamp a detector has
+  seen is older than 0, so such a reading is never a new input: it is no return, and it does
+  not end the stretch. An input "now" would be the opposite, since after a long silence that
+  is what a return looks like (`R120_A_stamp_that_cannot_be_read_is_not_a_return_from_idle`).
+  `HasInput` tells the two kinds apart for `--detect`, which prints `not known`.
 - `IdleReturnDetector` (Core) keeps two numbers: the stamp of the newest input it has seen, and
   "present since", the moment the user was last known to be there. `Observe` returns nothing
   while the stamp does not move; when it moves, it returns the distance from "present since"
@@ -85,6 +90,11 @@ An unlock and a return from idle are both a return: the user is back. `HandleUnl
    - within the debounce of the last reminder shown, nothing new: an open window is raised
      with its text. **This comes first** because it is what absorbs the second unlock event
      Windows can raise for one unlock, which finds the window the first one queued;
+   - then, for a return from idle, whether its own input closed the open reminder.
+     `HandleTick` compares `IsShowing` with what the previous tick left in
+     `_showingAtLastTick`: a window there a second ago and gone now was closed by whoever is
+     at the keyboard, most often with the Esc or the click that is the return. That reminder
+     has met them, so nothing more is shown, and the monitor is not read;
    - then the pauses, read once. Held back means skipped, never postponed, and **an open
      window is left as it is**: closing it before asking would leave a call with no window, or
      with a new one taking the focus;
@@ -98,6 +108,13 @@ A periodic reminder that falls due over an open window still raises it and leave
 window before it calls `Window.Close` so that `IsShowing` is false when it returns. The
 `Show` that follows queues a new window behind the usual 600 ms, so for that long there is
 none. It runs only in a tray start.
+
+A lock can follow a return from idle at once, because the input was the Win+L itself and a
+tick fell between the key and the lock. `ShowReturnReminder` keeps the moment an idle reminder
+was shown in `_idleShownAt`, and `HandleLock` closes that reminder when the lock comes within
+the debounce of it, clearing `_lastShownAt` so that the unlock reminder is not skipped as one
+shown two seconds after another. `_showingAtLastTick` is cleared at a lock too: no tick runs
+behind it. How long Windows takes to raise the lock was not measured.
 
 A hold can meet a return in one case only: a retry gap longer than the idle minutes. The call
 ends between two looks and the user comes back before the next

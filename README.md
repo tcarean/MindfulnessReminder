@@ -80,7 +80,8 @@ same holds for coming back from idle with that reminder off. With the periodic r
 you still get the other two. The pause switches described below apply to all three.
 
 Only one reminder is on screen at a time. If one is still open when you unlock or come back
-from idle, it is closed and the reminder for your return is shown instead.
+from idle, it is closed and the reminder for your return is shown instead. If the first thing
+you do when you come back is close the open one, no other follows it.
 
 A long message is drawn smaller instead of making the window bigger, so the reminder always
 has the same size and position. To see how a message will look before you save it:

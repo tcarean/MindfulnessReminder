@@ -45,10 +45,11 @@ internal sealed class WindowsLastInputSource : ILastInputSource
         var now = Environment.TickCount64;
 
         // A call that fails says nothing about the user, and nothing is what must come of it:
-        // an input now is never a return from idle.
+        // a reading of no input is never a new one, so it is no return from idle and it does
+        // not end the stretch either.
         return stamped
             ? LastInputReading.FromTickCounts(now, info.dwTime)
-            : LastInputReading.InputNow(now);
+            : LastInputReading.NoInput(now);
     }
 
     /// <summary>The LASTINPUTINFO structure of user32.</summary>

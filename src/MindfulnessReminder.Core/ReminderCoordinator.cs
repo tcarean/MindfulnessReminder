@@ -97,6 +97,20 @@ public sealed class ReminderCoordinator : IDisposable
     private DateTimeOffset? _lastActivityReadAt;
 
     /// <summary>
+    /// When the idle reminder was last shown; <c>null</c> when none was since the last lock. A
+    /// lock that follows within the debounce closes that reminder: the input that brought it
+    /// was the one that locked the workstation (R-123).
+    /// </summary>
+    private DateTimeOffset? _idleShownAt;
+
+    /// <summary>
+    /// Whether a reminder was open or queued when the last tick ended. One that is gone at the
+    /// next tick was closed in the second between the two, and when that tick also sees a
+    /// return from idle, by the user who is back (R-124).
+    /// </summary>
+    private bool _showingAtLastTick;
+
+    /// <summary>
     /// When the periodic reminder now due was first held back, and for what; <c>null</c> while
     /// nothing is held. Only for the log: one line when the hold starts or its reason changes,
     /// one with the total when the reminder finally appears (R-112).
@@ -332,7 +346,11 @@ public sealed class ReminderCoordinator : IDisposable
     /// <see cref="ShowReturnReminder"/> shows the reminder of any return.
     /// </summary>
     /// <param name="idle">How long the user was away, for the log.</param>
-    internal void HandleIdleReturn(TimeSpan idle)
+    /// <param name="openOneJustClosed">
+    /// Whether a reminder that was open at the previous tick is gone at this one: closed by
+    /// the input that is the return, it has served it, and no other is shown (R-124).
+    /// </param>
+    internal void HandleIdleReturn(TimeSpan idle, bool openOneJustClosed)
     {
         // The same order as an unlock, for the same reason: the restart belongs to the
         // periodic reminder and happens whatever becomes of the window. Nothing restarts
@@ -351,7 +369,7 @@ public sealed class ReminderCoordinator : IDisposable
             return;
         }
 
-        ShowReturnReminder(ReminderKind.Idle, Settings.IdleMessage);
+        ShowReturnReminder(ReminderKind.Idle, Settings.IdleMessage, openOneJustClosed);
     }
 
     /// <summary>
@@ -359,11 +377,16 @@ public sealed class ReminderCoordinator : IDisposable
     /// has been found on. Within the debounce of the last reminder shown nothing new appears,
     /// and a window that is open is raised with its text. Otherwise, unless what the user is in
     /// the middle of holds the reminder back, it is shown, in place of a reminder left open
-    /// when there is one: two are never on screen (R-124).
+    /// when there is one: two are never on screen (R-124). A return whose own input closed the
+    /// open reminder shows nothing: that reminder was read by the user who is back.
     /// </summary>
     /// <param name="kind">Which reminder: the unlock or the idle one.</param>
     /// <param name="message">What it says.</param>
-    private void ShowReturnReminder(ReminderKind kind, string message)
+    /// <param name="openOneJustClosed">
+    /// Whether the input that is the return closed a reminder that was open; never the case
+    /// for an unlock, before which nothing can be closed.
+    /// </param>
+    private void ShowReturnReminder(ReminderKind kind, string message, bool openOneJustClosed = false)
     {
         var now = _clock.UtcNow;
 
@@ -382,6 +405,17 @@ public sealed class ReminderCoordinator : IDisposable
                 _log.Write(DecisionLog.SkippedRecent(kind, now - last));
             }
 
+            return;
+        }
+
+        // The first key of someone who is back can be the Esc that closes the reminder left
+        // open, and the first click the one on its Close button. That reminder has met them;
+        // the return's own, a second later, would be the second window in a row that a return
+        // is meant to spare them. Before the pauses: nothing is going to appear, so there is
+        // nothing to ask the registry about.
+        if (openOneJustClosed)
+        {
+            _log.Write(DecisionLog.SkippedJustClosed(kind));
             return;
         }
 
@@ -409,6 +443,11 @@ public sealed class ReminderCoordinator : IDisposable
 
         _lastShownAt = now;
 
+        if (kind == ReminderKind.Idle)
+        {
+            _idleShownAt = now;
+        }
+
         // Whichever reminder is open -- most often the periodic one, which fell due over an
         // empty chair -- goes, and this one takes its place: the user who is back reads what
         // the return has to say, in one window (ADR 0093).
@@ -427,12 +466,32 @@ public sealed class ReminderCoordinator : IDisposable
 
     /// <summary>
     /// What a lock does: the countdown is suspended and the timer stopped until the unlock.
-    /// Nothing is shown on a lock.
+    /// Nothing is shown on a lock, and an idle reminder shown within the debounce before it is
+    /// closed: the input that brought it was the one that locked the workstation (R-123).
     /// </summary>
     internal void HandleLock()
     {
         _schedule.Suspend();
         _log.Write(DecisionLog.Locked);
+
+        // A tick can see the Win+L, or the mouse move that ends a screen saver into a lock,
+        // before the lock arrives. After a long read without input that is a return on the
+        // tick count, and its reminder would wait behind the lock screen for an unlock that
+        // may have no reminder of its own to replace it with. It was shown to nobody, so it
+        // does not hold the unlock reminder to the debounce either.
+        if (_idleShownAt is { } idleShownAt
+            && IsWithin(_clock.UtcNow, idleShownAt, _debounce)
+            && _presenter.IsShowing)
+        {
+            _presenter.Close();
+            _lastShownAt = null;
+            _log.Write(DecisionLog.ClosedAtLock());
+        }
+
+        // No tick runs behind a lock, so what the last one saw of the window says nothing
+        // about the first one after the unlock.
+        _idleShownAt = null;
+        _showingAtLastTick = false;
 
         // Nothing is read behind a lock -- the timer is stopped -- so the stamp is cleared to
         // make the first tick after the unlock take a fresh reading rather than trust one
@@ -456,13 +515,30 @@ public sealed class ReminderCoordinator : IDisposable
     /// </summary>
     internal void HandleTick()
     {
+        // Looked at before the tick does anything to the window, and kept for the next tick
+        // after it has: a reminder that was there a second ago and is not now was closed by
+        // whoever is at the keyboard.
+        var openOneJustClosed = _showingAtLastTick && !_presenter.IsShowing;
+
+        RunTick(openOneJustClosed);
+
+        _showingAtLastTick = _presenter.IsShowing;
+    }
+
+    /// <summary>The work of a tick, as <see cref="HandleTick"/> describes it.</summary>
+    /// <param name="openOneJustClosed">
+    /// Whether a reminder open at the previous tick is gone at this one, which a return from
+    /// idle seen by this tick needs to know (R-124).
+    /// </param>
+    private void RunTick(bool openOneJustClosed)
+    {
         var now = _clock.UtcNow;
 
         // Before the deadline is looked at: a return restarts the countdown, so a reminder due
         // on this same tick is not shown beside the return's (R-125).
         if (ObserveInput() is { } stretch && stretch >= Settings.IdleThreshold)
         {
-            HandleIdleReturn(stretch);
+            HandleIdleReturn(stretch, openOneJustClosed);
             CountdownChanged?.Invoke(this, EventArgs.Empty);
             return;
         }

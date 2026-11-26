@@ -30,6 +30,8 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
   own, so that two are never on screen. Until now the open one was brought to the front with
   its text; it still is within two seconds of the last reminder, and when a periodic reminder
   falls due over it (R-012, R-124; ADR 0093).
+- The Settings window, taller by the new block (668 DIP, from 494), is never taller than the
+  screen: on a small or heavily scaled one, what is above Save and Cancel scrolls (R-042).
 - With the periodic reminder off and the idle reminder on, the application ticks once a
   second and reads the microphone and full-screen state every ten seconds, where it did
   neither before (R-125).

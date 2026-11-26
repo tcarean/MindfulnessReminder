@@ -184,3 +184,32 @@ Listed for the owner's explicit approval (the rule "No test edited to pass"):
   of the two it is (unlock or periodic)". It is a process file and was left for the owner.
 - Not looked at, a tray start being needed: the Settings window's new block, `Close` followed
   by `Show` in `WpfReminderPresenter`, and the feature as a whole on a real desk.
+
+## Review of the branch (2026-11-26, before the merge)
+
+`/code-review main...claude/Remind-when-back-from-idle` reported six findings, four of them
+important. The owner had them fixed on the branch; each fix started from its failing test,
+except in the Settings window, which has none (ADR 0042) and was measured instead. They are
+recorded here and not in `docs/reviews/`, which is for reviews of code already on `main` (ADR
+0084).
+
+- **An idle reminder followed the reminder the user had just closed.** Fixed: a reminder open
+  at the previous tick and gone at the tick that sees the return has served it (R-124, ADR
+  0093; `R124_A_return_whose_input_closed_the_open_reminder_shows_nothing_more`).
+- **The Settings window could be taller than the screen.** Measured: 668 DIP, 494 in 1.5.1.
+  Fixed: `MaxHeight` is the work area and what is above the buttons scrolls, with a dark scroll
+  bar (R-042). Measured again with the height limited to 575 DIP.
+- **The key that locks could be read as a return from idle.** Fixed: a lock within the
+  debounce of an idle reminder closes it (R-123, ADR 0093; the `R123_A_lock_...` tests). The
+  order of the events on a real machine was not observed.
+- **A failed read of the last input was an input now, so a return.** Fixed: it is no input
+  (`LastInputReading.NoInput`, R-120, ADR 0092). `InputNow` is gone, and a stamp ahead of the
+  count is `NoInput` as well, which changed two of this branch's own tests in
+  `LastInputReadingTests`. `--detect` says `not known` for such a reading (R-080).
+- **Save read the idle minutes after the three messages.** Fixed: the boxes are read from the
+  top down (R-043), which also puts the interval before the periodic message.
+- **600 ms with no window when a return replaces a reminder.** Left as it is, for the owner to
+  look at in the tray copy.
+
+Still not looked at, a tray start being needed: everything the list above this section names,
+the scroll bar under the mouse, and the Settings window on a screen it does not fit.

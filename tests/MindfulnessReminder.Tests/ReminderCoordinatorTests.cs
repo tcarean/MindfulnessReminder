@@ -2012,6 +2012,182 @@ public class ReminderCoordinatorTests
         Assert.Equal("Idle reminder: window already open, brought to front", _log.Lines[^1]);
     }
 
+    /// <summary>
+    /// The first input of someone who is back can be the Esc or the click that closes the
+    /// reminder left open. That reminder has met them: another one a second later would be the
+    /// stacking the rules of a return exist to prevent.
+    /// </summary>
+    [Fact]
+    public void R124_A_return_whose_input_closed_the_open_reminder_shows_nothing_more()
+    {
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        Pass(TimeSpan.FromMinutes(30));
+        _timer.RaiseTick();
+        Pass(TimeSpan.FromMinutes(10));
+        _timer.RaiseTick();
+        _log.Clear();
+        var reads = _activity.ReadCount;
+
+        Pass(TimeSpan.FromSeconds(1));
+        Touch();
+        _presenter.SimulateClosed();
+        _timer.RaiseTick();
+
+        Assert.Equal(["Look away from the screen"], _presenter.Messages);
+        Assert.False(_presenter.IsShowing);
+        Assert.Equal(TimeSpan.FromMinutes(30), coordinator.Remaining);
+        Assert.Equal(reads, _activity.ReadCount);
+        Assert.Equal(
+            ["Back from idle after 40 min", "Idle reminder skipped: the open one was just closed"],
+            _log.Lines);
+    }
+
+    /// <summary>
+    /// Only a reminder that went between the previous tick and this one was closed by the input
+    /// this tick sees. One that was gone a tick earlier met nobody who is back now.
+    /// </summary>
+    [Fact]
+    public void R124_A_reminder_gone_before_the_previous_tick_does_not_serve_the_return()
+    {
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        Pass(TimeSpan.FromMinutes(30));
+        _timer.RaiseTick();
+        _presenter.SimulateClosed();
+        Pass(TimeSpan.FromSeconds(1));
+        _timer.RaiseTick();
+
+        Pass(TimeSpan.FromMinutes(10));
+        Touch();
+        _timer.RaiseTick();
+
+        Assert.Equal(["Look away from the screen", "You were away"], _presenter.Messages);
+    }
+
+    /// <summary>
+    /// A tick can see the Win+L that locks the workstation before the lock itself arrives.
+    /// After a long read without input that key ends a stretch, and the reminder it brought is
+    /// closed at the lock: nobody came back.
+    /// </summary>
+    [Fact]
+    public void R123_A_lock_right_after_an_idle_reminder_closes_it()
+    {
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        Pass(TimeSpan.FromMinutes(25));
+        Touch();
+        _timer.RaiseTick();
+        Assert.True(_presenter.IsShowing);
+
+        Pass(TimeSpan.FromMilliseconds(400));
+        _monitor.RaiseLocked();
+
+        Assert.Equal(1, _presenter.CloseCount);
+        Assert.False(_presenter.IsShowing);
+        Assert.Equal("Workstation locked", _log.Lines[^2]);
+        Assert.Equal("Idle reminder closed: locked right after it was shown", _log.Lines[^1]);
+    }
+
+    /// <summary>
+    /// The reminder closed at the lock was shown to nobody, so it does not stand in the way of
+    /// the unlock reminder as one shown two seconds ago would (R-011).
+    /// </summary>
+    [Fact]
+    public void R123_The_unlock_after_such_a_lock_is_not_held_to_the_debounce_of_the_closed_reminder()
+    {
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        Pass(TimeSpan.FromMinutes(25));
+        Touch();
+        _timer.RaiseTick();
+        Pass(TimeSpan.FromMilliseconds(400));
+        _monitor.RaiseLocked();
+
+        Pass(TimeSpan.FromSeconds(1));
+        _monitor.RaiseUnlocked();
+
+        Assert.Equal(["You were away", "Welcome back"], _presenter.Messages);
+        Assert.Equal("Unlock reminder shown: Welcome back", _log.Lines[^1]);
+    }
+
+    [Fact]
+    public void R123_With_the_unlock_reminder_off_the_unlock_after_such_a_lock_finds_no_reminder()
+    {
+        using var coordinator = CreateIdleCoordinator(IdleSettings with { UnlockEnabled = false });
+        coordinator.Start();
+        Pass(TimeSpan.FromMinutes(25));
+        Touch();
+        _timer.RaiseTick();
+        Pass(TimeSpan.FromMilliseconds(400));
+        _monitor.RaiseLocked();
+
+        Pass(TimeSpan.FromMinutes(30));
+        _monitor.RaiseUnlocked();
+
+        Assert.False(_presenter.IsShowing);
+        Assert.Equal(["You were away"], _presenter.Messages);
+    }
+
+    [Fact]
+    public void R123_A_lock_after_the_debounce_leaves_the_idle_reminder_open()
+    {
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        Pass(TimeSpan.FromMinutes(25));
+        Touch();
+        _timer.RaiseTick();
+
+        Pass(TimeSpan.FromSeconds(2));
+        _monitor.RaiseLocked();
+
+        Assert.Equal(0, _presenter.CloseCount);
+        Assert.True(_presenter.IsShowing);
+        Assert.Equal("Workstation locked", _log.Lines[^1]);
+    }
+
+    [Fact]
+    public void R123_A_lock_right_after_a_periodic_reminder_leaves_it_open()
+    {
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        Pass(TimeSpan.FromMinutes(30));
+        _timer.RaiseTick();
+
+        Pass(TimeSpan.FromMilliseconds(400));
+        _monitor.RaiseLocked();
+
+        Assert.Equal(0, _presenter.CloseCount);
+        Assert.True(_presenter.IsShowing);
+    }
+
+    /// <summary>
+    /// A call to Windows that fails says nothing about the user. Forty minutes into an absence
+    /// it must not look like the first key of someone who is back, and it must not cut short
+    /// the stretch that the real return then reports.
+    /// </summary>
+    [Fact]
+    public void R120_A_stamp_that_cannot_be_read_is_not_a_return_from_idle()
+    {
+        using var coordinator = CreateIdleCoordinator(IdleSettings with { PeriodicEnabled = false });
+        coordinator.Start();
+
+        Pass(TimeSpan.FromMinutes(40));
+        _input.Fails = true;
+        _timer.RaiseTick();
+
+        Assert.Empty(_presenter.Messages);
+        Assert.Empty(_log.Lines);
+
+        _input.Fails = false;
+        Pass(TimeSpan.FromMinutes(1));
+        Touch();
+        _timer.RaiseTick();
+
+        Assert.Equal(["You were away"], _presenter.Messages);
+        Assert.Equal("Back from idle after 41 min", _log.Lines[0]);
+    }
+
     [Fact]
     public void R125_With_the_periodic_reminder_off_the_timer_runs_for_the_idle_reminder()
     {
@@ -2243,10 +2419,13 @@ public class ReminderCoordinatorTests
 
         public int ReadCount { get; private set; }
 
+        /// <summary>While true, a reading is that of a call to Windows that failed.</summary>
+        public bool Fails { get; set; }
+
         public LastInputReading Read()
         {
             ReadCount++;
-            return new LastInputReading(Now, LastInput);
+            return Fails ? LastInputReading.NoInput(Now) : new LastInputReading(Now, LastInput);
         }
     }
 

@@ -141,6 +141,37 @@ public class IdleReturnDetectorTests
         Assert.Null(_detector.Observe(new LastInputReading(Start + 40 * Minute, Start + 9 * Minute)));
     }
 
+    /// <summary>
+    /// A reading that could not get the stamp knows of no input. It is not a return, and it
+    /// does not end the stretch: the input that does come reports all of it.
+    /// </summary>
+    [Fact]
+    public void R120_A_reading_of_no_input_reports_nothing_and_leaves_the_stretch_running()
+    {
+        _detector.Reset(new LastInputReading(Start, Start));
+
+        Assert.Null(_detector.Observe(LastInputReading.NoInput(Start + 40 * Minute)));
+
+        var stretch = _detector.Observe(new LastInputReading(Start + 45 * Minute, Start + 45 * Minute));
+
+        Assert.Equal(TimeSpan.FromMinutes(45), stretch);
+    }
+
+    /// <summary>
+    /// A detector reset on such a reading has seen no stamp: the first one it is shown is older
+    /// than the reset and ends a stretch of nothing, and the measuring goes on from the reset.
+    /// </summary>
+    [Fact]
+    public void R120_A_reset_on_a_reading_of_no_input_measures_from_the_reset()
+    {
+        _detector.Reset(LastInputReading.NoInput(Start));
+
+        Assert.Equal(TimeSpan.Zero, _detector.Observe(new LastInputReading(Start + 1_000, Start - 5_000)));
+        Assert.Equal(
+            TimeSpan.FromMinutes(25),
+            _detector.Observe(new LastInputReading(Start + 25 * Minute, Start + 25 * Minute)));
+    }
+
     /// <summary>An input stamped before the moment the stretch started ended a stretch of nothing.</summary>
     [Fact]
     public void R120_An_input_stamped_before_the_stretch_started_reports_no_time()

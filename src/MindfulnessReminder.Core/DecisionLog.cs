@@ -182,6 +182,23 @@ public static class DecisionLog
     public static string Skipped(ReminderKind kind, ReminderSuppression reason)
         => Name(kind) + " skipped: " + Reason(reason);
 
+    /// <summary>
+    /// A return whose own input closed the reminder that was open: that reminder met the user,
+    /// so the return's is not shown after it (R-124).
+    /// </summary>
+    /// <param name="kind">Which reminder was not shown: the idle one.</param>
+    /// <returns><c>&lt;kind&gt; reminder skipped: the open one was just closed</c>.</returns>
+    public static string SkippedJustClosed(ReminderKind kind)
+        => Name(kind) + " skipped: the open one was just closed";
+
+    /// <summary>
+    /// An idle reminder closed by the lock that followed it at once: the input that brought it
+    /// was the one that locked the workstation, not a return (R-123).
+    /// </summary>
+    /// <returns><c>Idle reminder closed: locked right after it was shown</c>.</returns>
+    public static string ClosedAtLock()
+        => Name(ReminderKind.Idle) + " closed: locked right after it was shown";
+
     /// <summary>A reminder that found its window open and raised it instead (R-112).</summary>
     /// <param name="kind">Which reminder.</param>
     /// <returns><c>&lt;kind&gt; reminder: window already open, brought to front</c>.</returns>

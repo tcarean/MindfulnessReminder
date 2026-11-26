@@ -68,24 +68,29 @@ public class LastInputReadingTests
     }
 
     /// <summary>
-    /// A stamp later than the count it is compared with, an input that landed between the two
-    /// calls, would otherwise read as an input 49.7 days old.
+    /// A stamp later than the count it is compared with would otherwise read as an input 49.7
+    /// days old. It cannot be placed, so it is no input: the next reading, whose count has
+    /// passed it, reports it.
     /// </summary>
     [Fact]
-    public void R120_A_stamp_ahead_of_the_count_reads_as_an_input_now()
+    public void R120_A_stamp_ahead_of_the_count_is_no_input()
     {
         var reading = LastInputReading.FromTickCounts(453_091_500, 453_091_516);
 
-        Assert.Equal(453_091_500, reading.LastInputMilliseconds);
-        Assert.Equal(TimeSpan.Zero, reading.Idle);
+        Assert.Equal(LastInputReading.NoInput(453_091_500), reading);
     }
 
+    /// <summary>
+    /// The reading of a call that failed: its last input is the start of Windows, which no
+    /// input a detector has seen is older than, so it is never a new one.
+    /// </summary>
     [Fact]
-    public void R120_A_reading_of_an_input_now_has_nobody_idle()
+    public void R120_A_reading_of_no_input_puts_the_last_input_at_the_start_of_Windows()
     {
-        var reading = LastInputReading.InputNow(453_091_500);
+        var reading = LastInputReading.NoInput(453_091_500);
 
-        Assert.Equal(new LastInputReading(453_091_500, 453_091_500), reading);
-        Assert.Equal(TimeSpan.Zero, reading.Idle);
+        Assert.Equal(new LastInputReading(453_091_500, 0), reading);
+        Assert.False(reading.HasInput);
+        Assert.True(new LastInputReading(453_091_500, 453_076_218).HasInput);
     }
 }

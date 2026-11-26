@@ -24,7 +24,8 @@ namespace MindfulnessReminder.Core;
 /// </summary>
 /// <param name="NowMilliseconds">The tick count when the reading was taken.</param>
 /// <param name="LastInputMilliseconds">
-/// The tick count at the last input; at most <paramref name="NowMilliseconds"/>.
+/// The tick count at the last input; at most <paramref name="NowMilliseconds"/>, and 0, the
+/// start of Windows, when the reading knows of none (<see cref="NoInput"/>).
 /// </param>
 public readonly record struct LastInputReading(long NowMilliseconds, long LastInputMilliseconds)
 {
@@ -34,7 +35,17 @@ public readonly record struct LastInputReading(long NowMilliseconds, long LastIn
     /// </summary>
     private const uint HalfRange = 0x8000_0000;
 
-    /// <summary>How long ago the last input was; never negative.</summary>
+    /// <summary>
+    /// Whether the reading knows when the last input was; <c>false</c> for
+    /// <see cref="NoInput"/>, whose <see cref="Idle"/> is the time since Windows started and
+    /// says nothing about the user.
+    /// </summary>
+    public bool HasInput => LastInputMilliseconds > 0;
+
+    /// <summary>
+    /// How long ago the last input was; never negative. Only meaningful while
+    /// <see cref="HasInput"/> is true.
+    /// </summary>
     public TimeSpan Idle => TimeSpan.FromMilliseconds(Math.Max(0, NowMilliseconds - LastInputMilliseconds));
 
     /// <summary>
@@ -47,23 +58,26 @@ public readonly record struct LastInputReading(long NowMilliseconds, long LastIn
     /// </param>
     /// <param name="lastInputTick">The stamp, as <c>GetLastInputInfo</c> gives it.</param>
     /// <returns>
-    /// The reading. A stamp later than the count, an input that landed between the two calls,
-    /// reads as an input now, not as one 49.7 days old.
+    /// The reading. A stamp that cannot be placed, one later than the count or 24.8 days or
+    /// more before it, is <see cref="NoInput"/>, not an input 49.7 days old: a stamp that was
+    /// only ahead is placed by the next reading, whose count has passed it.
     /// </returns>
     public static LastInputReading FromTickCounts(long tickCount, uint lastInputTick)
     {
         var distance = unchecked((uint)tickCount - lastInputTick);
 
         return distance >= HalfRange
-            ? InputNow(tickCount)
+            ? NoInput(tickCount)
             : new LastInputReading(tickCount, tickCount - distance);
     }
 
     /// <summary>
-    /// The reading of a source that cannot say when the last input was: an input now, so that
-    /// nobody is ever taken for away on the word of a call that failed.
+    /// The reading of a source that cannot say when the last input was. It knows of no input:
+    /// the last one is put at the start of Windows, which nothing a detector has seen is older
+    /// than, so the reading is never a new input. An input "now" would be the opposite: after
+    /// a long silence that is exactly what a return from idle looks like.
     /// </summary>
     /// <param name="tickCount">The 64-bit tick count: milliseconds since Windows started.</param>
-    /// <returns>A reading whose last input is its own moment.</returns>
-    public static LastInputReading InputNow(long tickCount) => new(tickCount, tickCount);
+    /// <returns>A reading whose last input is 0 and whose <see cref="HasInput"/> is false.</returns>
+    public static LastInputReading NoInput(long tickCount) => new(tickCount, 0);
 }

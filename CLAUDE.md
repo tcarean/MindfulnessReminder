@@ -101,11 +101,12 @@ Mindfulness Reminder's own; one that extends a process rule names it.
   measures from the last input, a busy reading of the activity monitor, an unlock, a save or
   the start, whichever is latest; never a count of ticks, never the wall clock. Locked time is
   not idle, the two pause switches say what "busy" is, and idle is measured with the idle
-  reminder off too (ADR 0092).
+  reminder off too. A stamp that cannot be read is no input, never an input now (ADR 0092).
 - **A return replaces, it never joins.** An unlock and a return from idle restart the
   countdown first; then the debounce, the pauses and the window, in that order, and a reminder
   left open is closed for the return's own. A periodic reminder due over an open window still
-  raises it (ADR 0093).
+  raises it. A return whose input closed the open reminder shows nothing more, and a lock
+  within the debounce of an idle reminder closes it (ADR 0093).
 - **The activity monitor is never read on the one-second tick**: when a reminder is due, once
   per retry, and every 10 s idle so the tooltip is current (ADR 0053).
 - **The coordinator picks the text, the presenter draws it.** `BringToFront` takes nothing;

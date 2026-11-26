@@ -49,6 +49,10 @@ and what happens to a reminder already open at a return (ADR 0093).
 - The one timer of ADR 0046 runs while the workstation is unlocked and either the schedule
   counts down or the idle reminder is on. With both off no timer runs.
 - A lock stops the timer, so nothing is read behind it; an unlock is never a return from idle.
+- A stamp that cannot be read, a call that failed or a stamp that cannot be placed on the
+  count, is no input: `LastInputReading.NoInput` puts the last input at 0, the start of
+  Windows, which is never newer than one already seen. The tick then sees nothing, and the
+  stretch goes on.
 
 ## Alternatives rejected
 
@@ -69,6 +73,9 @@ and what happens to a reminder already open at a return (ADR 0093).
   with both switches off. The owner chose the switches.
 - **Measuring nothing while the idle reminder is off.** The periodic reminder would again
   fall due the moment the user sits down. The owner chose to measure.
+- **A failed read as an input now**, so that nobody is taken for away. It was written that
+  way first, and the review of the branch on 2026-11-26 found it backwards: an input now,
+  after a long silence, is exactly a return from idle, shown to an empty chair.
 - **A second timer for idle.** One tick already runs every second; a second timer would be a
   second thing to stop at a lock.
 

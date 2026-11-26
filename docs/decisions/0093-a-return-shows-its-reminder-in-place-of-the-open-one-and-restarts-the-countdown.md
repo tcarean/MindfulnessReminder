@@ -30,6 +30,16 @@ never being open at once; and, asked which reminders that covers, answered: any 
   whose reminder is switched off.
 - A periodic reminder that falls due over an open window still raises it and leaves it its
   text (ADR 0056).
+- A return from idle whose own input closed the open reminder shows nothing more: a reminder
+  open at the previous tick and gone at the tick that sees the return has met the user who is
+  back. It is looked at after the debounce and before the pauses, and the countdown restarts
+  all the same.
+- An idle reminder that a lock follows within the debounce is closed at the lock, and does
+  not hold the unlock that follows to the debounce: the input that brought it was the one
+  that locked the workstation, seen by a tick before the lock arrived.
+
+Both of the last two came out of the review of the branch on 2026-11-26, before the merge; the
+owner accepted them as proposed.
 
 ## Alternatives rejected
 
@@ -44,6 +54,14 @@ never being open at once; and, asked which reminders that covers, answered: any 
   close a window and open none, or open one over the call.
 - **Not showing a periodic reminder while the user is away.** Not asked for; the reminder
   shown over an empty chair is replaced at the return, which serves the same end.
+- **Showing the idle reminder after the user closed the open one.** The first key of someone
+  who is back is often the Esc that closes what is on screen; a second reminder a second later
+  is what a return is meant to spare them.
+- **A close stamp from the presenter, to know who closed the window.** The coordinator
+  already sees `IsShowing` on every tick; comparing two ticks needs no new member of
+  `IReminderPresenter`, and a second is as fine as the tick that sees the return.
+- **Not reading the input on the tick before a lock.** The lock arrives when Windows sends
+  it; the tick cannot know one is on its way.
 
 ## Consequences
 
@@ -51,7 +69,12 @@ never being open at once; and, asked which reminders that covers, answered: any 
   activity monitor is read once before it does, where the raise read nothing.
 - A replaced window is closed and its successor opens after the show delay, so for 600 ms
   there is none.
+- A reminder that vanished within a second for another reason than the user (none is known)
+  would also count as closed by the return.
+- The lock case was reasoned from the code, not observed: how long after Win+L, or after the
+  input that ends a screen saver into a lock, Windows raises the lock is not measured.
 - Guards: `R012_A_later_unlock_closes_an_open_reminder_and_shows_the_unlock_reminder`,
   `R012_A_second_unlock_within_the_debounce_raises_the_open_reminder`, the `R122_` and `R124_`
-  tests of `ReminderCoordinatorTests`. `WpfReminderPresenter.Close` has no test (ADR 0042) and
+  tests of `ReminderCoordinatorTests`, and its `R123_A_lock_...` and `R123_The_unlock_after_...`
+  tests for the lock. `WpfReminderPresenter.Close` has no test (ADR 0042) and
   is seen only in a tray start.

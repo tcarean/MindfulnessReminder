@@ -236,15 +236,17 @@ public partial class App : WpfApplication
         {
             // The last input is here so that the idle reminder's one Windows call can be
             // looked at without a tray start: started from a terminal it reads the seconds
-            // since the Enter that started it (R-080).
-            var idle = new WindowsLastInputSource().Read().Idle;
+            // since the Enter that started it (R-080). A call that failed is said to have
+            // failed: the seconds of such a reading are those since Windows started.
+            var lastInput = new WindowsLastInputSource().Read();
 
             Report(
                 monitor.Describe()
                 + "Last keyboard or mouse input: "
-                + ((long)idle.TotalSeconds).ToString(CultureInfo.InvariantCulture)
-                + " s ago\n"
-                + "\nWith the current settings: "
+                + (lastInput.HasInput
+                    ? ((long)lastInput.Idle.TotalSeconds).ToString(CultureInfo.InvariantCulture) + " s ago"
+                    : "not known")
+                + "\n\nWith the current settings: "
                 + SuppressionPolicy.Evaluate(settings, monitor.Read()));
 
             return;

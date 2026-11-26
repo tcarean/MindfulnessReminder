@@ -29,7 +29,7 @@ public interface ILastInputSource
     /// tick: one call, no registry.
     /// </summary>
     /// <returns>
-    /// The reading; <see cref="LastInputReading.InputNow"/> when the stamp cannot be read.
+    /// The reading; <see cref="LastInputReading.NoInput"/> when the stamp cannot be read.
     /// </returns>
     LastInputReading Read();
 }
