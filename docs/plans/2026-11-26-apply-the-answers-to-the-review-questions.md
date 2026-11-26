@@ -142,3 +142,22 @@ no registry, no timer).
 - `/wrap-up` at the end: the diff read back, the merge proposed, not run.
 - Left for the owner's copy after the merge: the `--restarted` balloon (Q7), and Q8 if the
   throwaway program could not show it.
+
+## What deviated (2026-11-26)
+
+- **Q4:** the pinning test is in `DecisionLogTests`, not `ReminderSettingsStoreTests`: it
+  asserts the log line, and that class has the log.
+- **Q5:** whether a stored message is blank is asked of a new
+  `ReminderSettings.IsMessageEmpty`, not worked out in `ReadText` by comparing the trimmed
+  text with the default. The comparison would have named a stored `Ground yourself` with a
+  tab between its words, which says the default text, as fallen back; the new function shares
+  the rule of `NormalizeMessage` (`TryNormalizeMessage`), so the two cannot disagree. A
+  message that is nothing but half a character counts as blank too.
+- **ADR 0090** was written with Q3, not at the end: the gate refused a CHANGELOG line that
+  cited a record not yet there.
+- **Q8** was shown by the throwaway program on both builds, so only the click of the mouse is
+  left for the owner's copy.
+- **U4** is confirmed, both halves, and entered in the review file as CR-21. The focus was
+  taken from the reminder by a window of the measuring script's own; the taskbar refused it.
+  The 50-character sentence wraps to two lines, not three, so fifty `W` were measured for a
+  text of more lines.

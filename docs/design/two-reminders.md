@@ -57,7 +57,8 @@ such a character, and it is dropped, and the look repeated, since a hand-written
 can have another half before it (ADR 0088). It is asked whatever the length because the
 version that cut through a pair could save the result, 50 units that no cut touches again.
 Only the end is guarded: a stored message with half a pair in its middle is passed on as it
-is. The registry goes through it silently; the dialog refuses a blank
+is. The registry goes through it without telling the user, a blank or over-long stored message
+being named only in the log (`docs/design/settings-storage.md`); the dialog refuses a blank
 message with `IsMessageAcceptable` instead, but only for a reminder that is switched on --
 the same rule the numbers follow, for the same reason. The `TextBox` `MaxLength` reads the
 constant through `x:Static`, so the box and the clamp cannot drift apart.
