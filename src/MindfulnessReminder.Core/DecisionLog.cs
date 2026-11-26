@@ -186,6 +186,12 @@ public static class DecisionLog
         return "Periodic reminder shown after " + Number(HeldMinutes(held)) + " min held back: " + message;
     }
 
+    /// <summary>
+    /// The tick that found the clock moved back and started the countdown over (R-025, R-112).
+    /// </summary>
+    /// <returns><c>Clock moved back: countdown restarted</c>.</returns>
+    public static string ClockMovedBack() => "Clock moved back: countdown restarted";
+
     /// <summary>A hold's length as the log states it: whole minutes, rounded up, 1 at least.</summary>
     /// <param name="held">How long the reminder was held back.</param>
     /// <returns>The minutes.</returns>

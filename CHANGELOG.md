@@ -6,6 +6,12 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 
 ## [Unreleased]
 
+### Added
+
+- The decision log says when the clock was moved back and the countdown started over:
+  `Clock moved back: countdown restarted`. Until now the next reminder came at a time nothing
+  in the file explained (R-112; ADR 0090).
+
 ### Fixed
 
 - After the clock is set back (by hand, or by a time sync), the unlock reminder appears again
