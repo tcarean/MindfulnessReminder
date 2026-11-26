@@ -55,9 +55,10 @@ folder, start it once by hand.
   it stands out over dark windows.
 - If the app crashes after running for at least a minute, Windows starts it again, as long as
   Windows Error Reporting is on (it is by default). A dialog shows the error first, and the
-  new copy shows a balloon: `Restarted after an error. The details are in the Windows
-  Application log.` The error and its stack trace are in Event Viewer, under Windows Logs >
-  Application, source `.NET Runtime`, event 1025.
+  new copy shows a balloon: `Restarted by Windows. If an error caused it, the details are in
+  the Windows Application log.` The error and its stack trace are in Event Viewer, under
+  Windows Logs > Application, source `.NET Runtime`, event 1025. The balloon is the
+  same when Windows restarts the app for another reason, such as after an installer closed it.
 - It keeps a log in `%LOCALAPPDATA%\MindfulnessReminder\log.txt`: one line for each start,
   lock and unlock, each reminder it showed, skipped or held back and why, and each change of
   settings. Open it in any text editor when a reminder did not appear when you expected it.

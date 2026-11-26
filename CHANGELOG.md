@@ -15,6 +15,13 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
   `defaults used for`, and one that was too long, as `cut <name> <length read> -> <length
   kept>`. Both used to be replaced or cut with no trace (R-051, R-113; ADR 0090).
 
+### Changed
+
+- The balloon of a copy that Windows started again now reads `Restarted by Windows. If an
+  error caused it, the details are in the Windows Application log.` Windows also restarts the
+  copy after a hang or an installer, and `Restarted after an error.` then pointed to a log
+  with nothing in it (R-102; ADR 0090).
+
 ### Fixed
 
 - After the clock is set back (by hand, or by a time sync), the unlock reminder appears again
