@@ -56,7 +56,7 @@ public sealed class RegistrySettingsStore : ISettingsStore
     /// <summary>A store that keeps the settings under <see cref="KeyPath"/>.</summary>
     /// <param name="registry">The per-user registry to read and write.</param>
     /// <param name="log">
-    /// Where each load and save is written, with what fell back or was clamped (R-113);
+    /// Where each load and save is written, with what fell back, was clamped or was cut (R-113);
     /// <c>null</c> keeps none.
     /// </param>
     public RegistrySettingsStore(IRegistryStore registry, IDecisionLog? log = null)
@@ -245,7 +245,10 @@ public sealed class RegistrySettingsStore : ISettingsStore
         }
     }
 
-    /// <summary>Records a stored message the length limit cut, for the log line (R-113).</summary>
+    /// <summary>
+    /// Records a stored message the length limit cut, for the log line (R-113). One of which
+    /// the cut left nothing is not recorded: it is among the fallbacks.
+    /// </summary>
     /// <param name="cuts">
     /// The list of cut texts, <c>&lt;name&gt; &lt;length read&gt; -&gt; &lt;length kept&gt;</c>.
     /// </param>
@@ -254,6 +257,14 @@ public sealed class RegistrySettingsStore : ISettingsStore
     /// <param name="kept">The message after <see cref="ReminderSettings.NormalizeMessage"/>.</param>
     private static void AddCut(List<string> cuts, string valueName, string read, string kept)
     {
+        // An over-long message of which the cut left nothing fell back to the default, and
+        // ReadText has named it there. It is not a cut as well: what was kept is the default
+        // text, whose length would stand in the line as if it were what is left of the message.
+        if (ReminderSettings.IsMessageEmpty(read))
+        {
+            return;
+        }
+
         // The length the rule compared with the limit: what is left after its trimming. Folding
         // a line break or a tab into a space, which the rule does first, changes no length, and
         // string.Trim drops the same white space as the rule's own trim.

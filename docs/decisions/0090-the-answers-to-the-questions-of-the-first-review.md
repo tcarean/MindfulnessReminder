@@ -28,7 +28,8 @@ from the review.
   message that reads as the default text without saying it joins the `defaults used for`
   list, in reading order. An over-long one adds `; cut <name> <length read> -> <length kept>`
   after the clamps, the lengths in UTF-16 units after trimming. A message that is only trimmed
-  adds nothing.
+  adds nothing, and an over-long one of which the cut leaves nothing is named among the
+  defaults only.
 - **Q6. A message made only of invisible characters stays accepted.** `NormalizeMessage` and
   `IsMessageAcceptable` go on asking `char.IsWhiteSpace`.
 - **Q7. The balloon of a `--restarted` start names who restarted it.** It reads
@@ -66,10 +67,12 @@ from the review.
 - The decision log has one new line and the `Settings loaded` line one new suffix; a reader
   of an older log finds neither.
 - `README.md` quotes the balloon, so it changes with Q7.
-- Guards: `R112_A_clock_moved_back_logs_that_the_countdown_restarted`,
+- Guards: `R025_A_jump_back_smaller_than_the_time_gone_leaves_the_deadline_where_it_was`
+  (Q2); `R112_A_clock_moved_back_logs_that_the_countdown_restarted`,
   `R112_A_clock_moved_back_during_a_hold_logs_the_restart_after_the_hold` (Q3);
   `R051_A_number_too_large_for_an_integer_reads_as_the_default` (Q4);
   `R113_A_blank_stored_message_is_named_among_the_defaults`,
   `R113_An_over_long_stored_message_is_reported_as_cut`,
-  `R113_A_message_that_is_only_trimmed_adds_nothing` (Q5). None for Q7 and Q8, which are in
-  the App project (ADR 0042).
+  `R113_A_message_that_is_only_trimmed_adds_nothing`,
+  `R113_An_over_long_message_of_which_nothing_is_kept_is_named_among_the_defaults_only` (Q5).
+  None for Q7 and Q8, which are in the App project (ADR 0042).

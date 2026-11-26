@@ -275,6 +275,30 @@ public class DecisionLogTests
     }
 
     /// <summary>
+    /// An over-long message of which the cut leaves nothing (white space and half a character
+    /// up to the limit, the text after it) fell back to the default: it is named there, once,
+    /// and not as a cut whose kept length would be the default text's (found by the branch
+    /// review of 2026-11-26).
+    /// </summary>
+    [Fact]
+    public void R113_An_over_long_message_of_which_nothing_is_kept_is_named_among_the_defaults_only()
+    {
+        var store = new RegistrySettingsStore(_registry, _log);
+        store.Save(ReminderSettings.Default);
+        _log.Clear();
+        _registry.SetString(
+            RegistrySettingsStore.KeyPath,
+            RegistrySettingsStore.UnlockMessageValueName,
+            "\uD83D" + new string(' ', 50) + "x");
+
+        store.Load();
+
+        Assert.Equal(
+            "Settings loaded: " + DefaultSummary + "; defaults used for UnlockMessage",
+            Assert.Single(_log.Lines));
+    }
+
+    /// <summary>
     /// Trimming and folding a tab are not worth a word in the log, and a message stored as the
     /// default text, however spaced, did not fall back to it.
     /// </summary>

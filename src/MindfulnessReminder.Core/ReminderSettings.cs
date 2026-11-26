@@ -176,9 +176,11 @@ public sealed record ReminderSettings(bool PeriodicEnabled, int IntervalMinutes)
 
     /// <summary>
     /// Whether a message has nothing to say, so that <see cref="NormalizeMessage"/> reads it as
-    /// the default text: it is missing, or nothing but white space, or nothing but that and
-    /// first halves of characters at its end. A message that says the default text itself is
-    /// not empty. The settings store asks, to name in the log a stored message that fell back
+    /// the default text: it is missing, or nothing is left of it once it is trimmed, cut at
+    /// the limit and rid of first halves of characters at its end. That is white space alone,
+    /// white space and such halves, or an over-long text whose first
+    /// <see cref="MaxMessageLength"/> units after the trimming are nothing else. A message
+    /// that says the default text itself is not empty. The settings store asks, to name in the log a stored message that fell back
     /// (R-113).
     /// </summary>
     /// <param name="message">The text as written; <c>null</c> is empty.</param>

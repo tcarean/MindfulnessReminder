@@ -69,6 +69,7 @@ to the list of fallbacks as they fall back; the clamps are found by comparing th
 before and after `Normalize`. The two messages are named in the same line: `ReadText` adds to
 the fallbacks a stored text that `ReminderSettings.IsMessageEmpty` calls empty, which
 `NormalizeMessage` then turns into the default, and `AddCut` reports one whose trimmed length
-is above the limit (`cut <name> <length read> -> <length kept>`, after the clamps); trimming
-alone is not reported (ADR 0090). `StartupRegistrar`, which shares the key, writes a line when it
+is above the limit (`cut <name> <length read> -> <length kept>`, after the clamps), unless
+nothing of it was kept, which the fallbacks already say; trimming alone is not reported
+(ADR 0090). `StartupRegistrar`, which shares the key, writes a line when it
 registers the Run entry, when it repairs its path, and when the registry refuses (ADR 0073).
