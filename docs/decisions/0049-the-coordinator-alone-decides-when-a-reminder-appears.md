@@ -1,7 +1,7 @@
 # 0049. The coordinator is the single place that decides when a reminder appears: one debounce, a raise instead of a second window, nothing on a lock
 
 Date: 2026-10-09
-Status: accepted 2026-10-09
+Status: accepted 2026-10-09; the two sources of a reminder superseded by 0092; an unlock raising a reminder already on screen superseded by 0093
 
 ## Context
 

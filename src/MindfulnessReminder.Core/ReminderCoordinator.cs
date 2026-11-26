@@ -18,12 +18,18 @@
 namespace MindfulnessReminder.Core;
 
 /// <summary>
-/// The single place that decides when a reminder appears. Two things can ask for one -- an
-/// unlock, and the periodic schedule -- and both go through here, so the rules about not
-/// stacking windows are written once. Each has its own switch and its own message in
-/// <see cref="ReminderSettings"/>, and the two are independent: turning the unlock reminder
-/// off does not stop the schedule restarting on unlock, and turning the periodic one off
-/// does not stop the unlock reminder.
+/// The single place that decides when a reminder appears. Three things can ask for one -- an
+/// unlock, a return from idle, and the periodic schedule -- and all go through here, so the
+/// rules about not stacking windows are written once. Each has its own switch and its own
+/// message in <see cref="ReminderSettings"/>, and they are independent: turning the unlock or
+/// the idle reminder off does not stop the schedule restarting on a return, and turning the
+/// periodic one off does not stop the other two.
+///
+/// An unlock and a return from idle are both a RETURN: the user is back. A return restarts the
+/// schedule, and its reminder takes the place of one left open rather than joining it, so that
+/// nobody comes back to two windows or is met by the periodic reminder a minute later (ADR
+/// 0093). What idle is, is <see cref="IdleReturnDetector"/>'s to say, from the last input the
+/// tick reads through <see cref="ILastInputSource"/>.
 ///
 /// The unlock side is less trivial than it sounds. Windows can raise SessionUnlock twice for
 /// a single unlock, so bursts are collapsed by a short debounce window. And if a reminder
@@ -42,7 +48,7 @@ namespace MindfulnessReminder.Core;
 /// deadline to push and a countdown to keep honest, while an unlock reminder is simply
 /// SKIPPED -- the unlock also restarted the schedule, so a reminder is coming anyway, and a
 /// one-shot retry beside the periodic one would be a second deadline to keep in step with
-/// the first.
+/// the first. The reminder of a return from idle is skipped for the same reason.
 /// </summary>
 public sealed class ReminderCoordinator : IDisposable
 {
@@ -74,6 +80,18 @@ public sealed class ReminderCoordinator : IDisposable
     private readonly TimeSpan _debounce;
     private readonly TimeSpan _activityRefresh;
     private readonly IDecisionLog _log;
+
+    /// <summary>Where the last input is read; <c>null</c> when idle is not measured at all.</summary>
+    private readonly ILastInputSource? _input;
+
+    private readonly IdleReturnDetector _idle = new();
+
+    /// <summary>
+    /// The system tick count of the last reading of <see cref="_input"/>, for a reading of the
+    /// activity monitor that finds the user there to stamp the moment with; <c>null</c> before
+    /// the first reading.
+    /// </summary>
+    private long? _inputNow;
 
     private DateTimeOffset? _lastShownAt;
     private DateTimeOffset? _lastActivityReadAt;
@@ -117,6 +135,10 @@ public sealed class ReminderCoordinator : IDisposable
     /// <param name="log">
     /// Where each decision is written, one line each (R-112); <c>null</c> keeps none.
     /// </param>
+    /// <param name="input">
+    /// When the keyboard or the mouse was last used, read on every tick (R-125); <c>null</c>
+    /// never sees a return from idle, and the timer then runs for the countdown alone.
+    /// </param>
     public ReminderCoordinator(
         ISessionMonitor monitor,
         IReminderPresenter presenter,
@@ -126,7 +148,8 @@ public sealed class ReminderCoordinator : IDisposable
         IClock? clock = null,
         TimeSpan? debounce = null,
         TimeSpan? activityRefresh = null,
-        IDecisionLog? log = null)
+        IDecisionLog? log = null,
+        ILastInputSource? input = null)
     {
         ArgumentNullException.ThrowIfNull(monitor);
         ArgumentNullException.ThrowIfNull(presenter);
@@ -141,6 +164,7 @@ public sealed class ReminderCoordinator : IDisposable
         _debounce = debounce ?? DefaultDebounce;
         _activityRefresh = activityRefresh ?? DefaultActivityRefresh;
         _log = log ?? NullDecisionLog.Instance;
+        _input = input;
         _schedule = new IntervalSchedule(settings);
     }
 
@@ -156,7 +180,7 @@ public sealed class ReminderCoordinator : IDisposable
 
     /// <summary>
     /// Time until the next periodic reminder, or null when there is no countdown -- the
-    /// feature is off, or the workstation is locked.
+    /// periodic reminder is off, or the workstation is locked.
     /// </summary>
     public TimeSpan? Remaining => _schedule.Remaining(_clock.UtcNow);
 
@@ -174,7 +198,7 @@ public sealed class ReminderCoordinator : IDisposable
 
     /// <summary>
     /// Subscribes to and starts the session monitor, subscribes to the timer, and starts the
-    /// countdown, which raises <see cref="CountdownChanged"/>. Calling it again does nothing;
+    /// countdown and the measuring of idle, which raises <see cref="CountdownChanged"/>. Calling it again does nothing;
     /// calling it after <see cref="Dispose"/> throws <see cref="ObjectDisposedException"/>.
     /// </summary>
     public void Start()
@@ -195,6 +219,7 @@ public sealed class ReminderCoordinator : IDisposable
         // The countdown starts with the app, which on a machine that launches this from the
         // Run key is as soon after boot as the requirement can mean.
         _schedule.Restart(_clock.UtcNow);
+        ResetIdle();
         SyncTimer();
 
         _started = true;
@@ -205,7 +230,8 @@ public sealed class ReminderCoordinator : IDisposable
     /// Takes settings edited in the dialog. The countdown restarts from zero rather than
     /// keeping the time already elapsed: changing 30 minutes to 10 while 25 remain would
     /// otherwise either fire at once or leave the tooltip showing a number the new setting
-    /// cannot explain. Throws <see cref="ObjectDisposedException"/> after <see cref="Dispose"/>.
+    /// cannot explain. The measuring of idle starts anew as well: whoever saved is there.
+    /// Throws <see cref="ObjectDisposedException"/> after <see cref="Dispose"/>.
     /// </summary>
     /// <param name="settings">The settings to apply; normalized before they are kept.</param>
     public void ApplySettings(ReminderSettings settings)
@@ -222,6 +248,11 @@ public sealed class ReminderCoordinator : IDisposable
         Suppression = ReminderSuppression.None;
         _lastActivityReadAt = null;
         ClearHold();
+
+        // The stretch is not carried over a save. With the periodic and the idle reminder both
+        // off nothing was read, perhaps for hours, and switching one back on must not make the
+        // next key press a return from that silence.
+        ResetIdle();
 
         SyncTimer();
         CountdownChanged?.Invoke(this, EventArgs.Empty);
@@ -250,11 +281,10 @@ public sealed class ReminderCoordinator : IDisposable
     private void OnTick(object? sender, EventArgs e) => HandleTick();
 
     /// <summary>
-    /// What an unlock does. The countdown restarts in full first. Then, with the unlock
-    /// reminder switched on, a reminder already open is raised, whatever the debounce and the
-    /// activity monitor would say. Otherwise one is shown with the unlock message, unless a
-    /// reminder was shown within the debounce or what the user is in the middle of holds it
-    /// back.
+    /// What an unlock does. The countdown restarts in full first, and the measuring of idle
+    /// starts anew, an unlock never being a return from idle (R-123). Then, with the unlock
+    /// reminder switched on, the unlock reminder is shown as <see cref="ShowReturnReminder"/>
+    /// shows the reminder of any return.
     /// </summary>
     internal void HandleUnlock()
     {
@@ -264,6 +294,11 @@ public sealed class ReminderCoordinator : IDisposable
         // set before a lock that may have lasted hours.
         _schedule.Resume(_clock.UtcNow);
         _log.Write(DecisionLog.Unlocked);
+
+        // Nothing was read behind the lock, and whatever stretch was running before it is the
+        // unlock reminder's business now, not the idle one's: the measuring starts here, and
+        // the keys pressed at the lock screen are not reported by the first tick.
+        ResetIdle();
 
         // Cleared here rather than further down, because every path out of this method has
         // just been given a whole fresh interval: whatever was being waited on is gone, and
@@ -278,40 +313,90 @@ public sealed class ReminderCoordinator : IDisposable
         // The unlock reminder's own switch, and it sits HERE: after the schedule has been
         // restarted, because that belongs to the periodic reminder, and before anything to
         // do with windows, because everything from this line down IS the unlock reminder.
-        // That includes raising a window left open from before the lock, and it includes
-        // the activity read -- a reminder that is not going to appear has no reason to walk
-        // the registry to find out whether it would have been held back.
+        // That includes a window left open from before the lock, and it includes the
+        // activity read -- a reminder that is not going to appear has no reason to walk the
+        // registry to find out whether it would have been held back.
         if (!Settings.UnlockEnabled)
         {
-            _log.Write(DecisionLog.UnlockSkippedOff());
+            _log.Write(DecisionLog.SkippedOff(ReminderKind.Unlock));
             return;
         }
 
-        if (_presenter.IsShowing)
+        ShowReturnReminder(ReminderKind.Unlock, Settings.UnlockMessage);
+    }
+
+    /// <summary>
+    /// What a return from idle does: the first input after the idle minutes of the settings,
+    /// seen by a tick (R-121, R-122). The countdown restarts in full, as on an unlock, whether
+    /// the idle reminder is on or off. Then, with it switched on, the idle reminder is shown as
+    /// <see cref="ShowReturnReminder"/> shows the reminder of any return.
+    /// </summary>
+    /// <param name="idle">How long the user was away, for the log.</param>
+    internal void HandleIdleReturn(TimeSpan idle)
+    {
+        // The same order as an unlock, for the same reason: the restart belongs to the
+        // periodic reminder and happens whatever becomes of the window. Nothing restarts
+        // while the periodic reminder is off; Restart sees to that.
+        _schedule.Restart(_clock.UtcNow);
+        _log.Write(DecisionLog.BackFromIdle(idle));
+
+        // A hold can still be running here, when the retry gap is longer than the idle
+        // minutes: it belonged to the countdown that has just been replaced.
+        Suppression = ReminderSuppression.None;
+        ClearHold();
+
+        if (!Settings.IdleEnabled)
         {
-            _presenter.BringToFront();
-            _log.Write(DecisionLog.BroughtToFront(ReminderKind.Unlock));
+            _log.Write(DecisionLog.SkippedOff(ReminderKind.Idle));
             return;
         }
 
+        ShowReturnReminder(ReminderKind.Idle, Settings.IdleMessage);
+    }
+
+    /// <summary>
+    /// Shows the reminder of a return, an unlock or a return from idle, once its own switch
+    /// has been found on. Within the debounce of the last reminder shown nothing new appears,
+    /// and a window that is open is raised with its text. Otherwise, unless what the user is in
+    /// the middle of holds the reminder back, it is shown, in place of a reminder left open
+    /// when there is one: two are never on screen (R-124).
+    /// </summary>
+    /// <param name="kind">Which reminder: the unlock or the idle one.</param>
+    /// <param name="message">What it says.</param>
+    private void ShowReturnReminder(ReminderKind kind, string message)
+    {
         var now = _clock.UtcNow;
+
+        // First, because it is what collapses the two unlock events Windows can raise for one
+        // unlock: the second finds the window the first one queued, and must neither close it
+        // nor queue another. The window is raised as it is, with the text it has.
         if (_lastShownAt is { } last && IsWithin(now, last, _debounce))
         {
-            _log.Write(DecisionLog.UnlockSkippedRecent(now - last));
+            if (_presenter.IsShowing)
+            {
+                _presenter.BringToFront();
+                _log.Write(DecisionLog.BroughtToFront(kind));
+            }
+            else
+            {
+                _log.Write(DecisionLog.SkippedRecent(kind, now - last));
+            }
+
             return;
         }
 
-        // Asked last, after the two cheap checks, because this is the one that reads the
-        // registry. You can lock the workstation with a call still running -- the meeting
-        // carries on without you -- and without this the reminder would land on top of it the
-        // moment you came back, which is the exact thing the setting exists to prevent.
+        // Asked after the cheap check, because this is the one that reads the registry, and
+        // BEFORE a window left open is touched. You can lock the workstation with a call still
+        // running -- the meeting carries on without you -- and without this the reminder would
+        // land on top of it the moment you came back; closing the open window first would
+        // leave the call with none, or with a new one taking the focus.
         if (Evaluate() is var reason and not ReminderSuppression.None)
         {
-            _log.Write(DecisionLog.UnlockSkipped(reason));
+            _log.Write(DecisionLog.Skipped(kind, reason));
 
             // Skipped, not postponed. With the periodic reminder off there is no countdown,
-            // so no tick reads the monitor again: a reason kept here would stay in the
-            // tooltip after the call, for a reminder that is not being held back.
+            // so nothing is held back: a reason kept here would stay in the tooltip for a
+            // reminder that is not coming.
             if (!_schedule.IsCountingDown)
             {
                 Suppression = ReminderSuppression.None;
@@ -323,8 +408,21 @@ public sealed class ReminderCoordinator : IDisposable
         }
 
         _lastShownAt = now;
-        _presenter.Show(Settings.UnlockMessage);
-        _log.Write(DecisionLog.ReminderShown(ReminderKind.Unlock, Settings.UnlockMessage));
+
+        // Whichever reminder is open -- most often the periodic one, which fell due over an
+        // empty chair -- goes, and this one takes its place: the user who is back reads what
+        // the return has to say, in one window (ADR 0093).
+        if (_presenter.IsShowing)
+        {
+            _presenter.Close();
+            _presenter.Show(message);
+            _log.Write(DecisionLog.ShownInPlace(kind, message));
+        }
+        else
+        {
+            _presenter.Show(message);
+            _log.Write(DecisionLog.ReminderShown(kind, message));
+        }
     }
 
     /// <summary>
@@ -347,9 +445,11 @@ public sealed class ReminderCoordinator : IDisposable
     }
 
     /// <summary>
-    /// What a tick does. Once the deadline has passed, the periodic reminder is shown, or the
-    /// one already open is raised; if what the user is in the middle of holds it back, it is
-    /// postponed by the retry gap instead. On any other tick, <see cref="Suppression"/> is
+    /// What a tick does. The last input is read first: one that ends a stretch of the idle
+    /// minutes or more is a return from idle, and that is all the tick then does
+    /// (<see cref="HandleIdleReturn"/>). Otherwise, once the deadline has passed, the periodic
+    /// reminder is shown, or the one already open is raised; if what the user is in the middle
+    /// of holds it back, it is postponed by the retry gap instead. On any other tick, <see cref="Suppression"/> is
     /// refreshed when the last reading is older than the refresh interval, and a tick that
     /// finds the clock moved back, the countdown started over by it, writes that to the log.
     /// Either way <see cref="CountdownChanged"/> is raised.
@@ -357,6 +457,15 @@ public sealed class ReminderCoordinator : IDisposable
     internal void HandleTick()
     {
         var now = _clock.UtcNow;
+
+        // Before the deadline is looked at: a return restarts the countdown, so a reminder due
+        // on this same tick is not shown beside the return's (R-125).
+        if (ObserveInput() is { } stretch && stretch >= Settings.IdleThreshold)
+        {
+            HandleIdleReturn(stretch);
+            CountdownChanged?.Invoke(this, EventArgs.Empty);
+            return;
+        }
 
         if (_schedule.TryConsumeDue(now))
         {
@@ -440,7 +549,8 @@ public sealed class ReminderCoordinator : IDisposable
     /// <summary>
     /// Reads the activity monitor and records why a reminder may not appear, so the tooltip
     /// can say so. Nothing is read when both switches are off: an answer nobody would look at
-    /// is not worth a walk through the registry.
+    /// is not worth a walk through the registry. A reading that gives a reason also tells the
+    /// idle detector that the user is there, though nothing is typed (R-120).
     /// </summary>
     /// <returns>
     /// Why a reminder may not appear now, as also kept in <see cref="Suppression"/>;
@@ -454,7 +564,51 @@ public sealed class ReminderCoordinator : IDisposable
         }
 
         _lastActivityReadAt = _clock.UtcNow;
-        return Suppression = SuppressionPolicy.Evaluate(Settings, _activity.Read());
+        Suppression = SuppressionPolicy.Evaluate(Settings, _activity.Read());
+
+        // A call or a film is the user being there. The moment is the tick count of this
+        // tick's reading of the last input, the clock the detector measures on.
+        if (Suppression != ReminderSuppression.None && _inputNow is { } present)
+        {
+            _idle.MarkPresent(present);
+        }
+
+        return Suppression;
+    }
+
+    /// <summary>
+    /// Reads the last input, once, and asks the detector whether it is a new one.
+    /// </summary>
+    /// <returns>
+    /// The stretch a new input ended, however short; <c>null</c> when there was no new input,
+    /// or when no input source was given.
+    /// </returns>
+    private TimeSpan? ObserveInput()
+    {
+        if (_input is null)
+        {
+            return null;
+        }
+
+        var reading = _input.Read();
+        _inputNow = reading.NowMilliseconds;
+        return _idle.Observe(reading);
+    }
+
+    /// <summary>
+    /// Starts the measuring of idle anew from this moment: at the start, at an unlock and at a
+    /// save of the settings. Does nothing when no input source was given.
+    /// </summary>
+    private void ResetIdle()
+    {
+        if (_input is null)
+        {
+            return;
+        }
+
+        var reading = _input.Read();
+        _inputNow = reading.NowMilliseconds;
+        _idle.Reset(reading);
     }
 
     /// <summary>
@@ -465,6 +619,11 @@ public sealed class ReminderCoordinator : IDisposable
     /// Rate-limited to <see cref="DefaultActivityRefresh"/> rather than run on every tick.
     /// The read is cheap but not free, and a tray application that walks the registry once a
     /// second forever has stopped being unobtrusive.
+    ///
+    /// With no countdown running -- the periodic reminder off, the timer ticking for the idle
+    /// reminder alone -- the reading is still taken, for the idle detector, and
+    /// <see cref="Suppression"/> stays None: nothing is held back, so the tooltip has no reason
+    /// to give (R-034).
     /// </summary>
     /// <param name="now">The current time, compared with the time of the last reading.</param>
     private void RefreshSuppression(DateTimeOffset now)
@@ -481,6 +640,11 @@ public sealed class ReminderCoordinator : IDisposable
         }
 
         Evaluate();
+
+        if (!_schedule.IsCountingDown)
+        {
+            Suppression = ReminderSuppression.None;
+        }
     }
 
     /// <summary>
@@ -500,12 +664,15 @@ public sealed class ReminderCoordinator : IDisposable
         => stamp <= now && now - stamp < window;
 
     /// <summary>
-    /// The timer runs only while there is something to count. With the feature switched off,
-    /// or the workstation locked, a tick would have nothing to decide and nothing to redraw.
+    /// The timer runs only while there is something to count or to watch for: the countdown,
+    /// or, with the idle reminder on, the next input (R-125). With both off, or the workstation
+    /// locked, a tick would have nothing to decide and nothing to redraw.
     /// </summary>
     private void SyncTimer()
     {
-        if (_schedule.IsCountingDown)
+        var watchesForIdle = _input is not null && Settings.IdleEnabled && !_schedule.IsSuspended;
+
+        if (_schedule.IsCountingDown || watchesForIdle)
         {
             _timer.Start();
         }

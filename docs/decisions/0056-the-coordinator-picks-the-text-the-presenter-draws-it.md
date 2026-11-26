@@ -1,7 +1,7 @@
 # 0056. The coordinator picks the text and the presenter draws it; BringToFront takes nothing, so a window keeps the text it opened with
 
 Date: 2026-10-09
-Status: accepted 2026-10-09
+Status: accepted 2026-10-09; an unlock over an open reminder leaving it its text superseded by 0093
 
 ## Context
 

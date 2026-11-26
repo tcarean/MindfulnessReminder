@@ -84,3 +84,15 @@ Thing", 2023-05-02). It is therefore expected to go on covering a reminder, whic
 measured, and it is not a way to check the raise.
 
 See ADR 0087.
+
+**Closing a reminder to show another.** Since 2026-11-26 the coordinator can ask for the open
+reminder to go: `WpfReminderPresenter.Close` stops a queued show, or forgets the open window
+and then closes it, so the `Show` that follows queues a new `BreakWindow` with the new text
+behind the usual 600 ms. When and why is in `idle-reminder.md` (ADR 0093). Not yet looked at,
+since only a tray start runs it: the 600 ms with no window between the two, and where the
+focus goes meanwhile.
+
+The Settings window has a third block since the same day, between the unlock and the periodic
+one: a checkbox, the idle minutes with a hint that wraps to two lines, and a message box. The
+window sizes itself to its content, so it is taller by that block; its look in the dark theme
+has not been looked at either.

@@ -1,7 +1,7 @@
 # 0061. Settings are eight strings under HKCU\Software\MindfulnessReminder, read forgivingly and clamped; the Settings dialog is the one place that refuses
 
 Date: 2026-10-09
-Status: accepted 2026-10-09
+Status: accepted 2026-10-09; eight values superseded by 0092
 
 ## Context
 

@@ -66,6 +66,10 @@ public partial class SettingsWindow : Window
         UnlockCheck.IsChecked = current.UnlockEnabled;
         UnlockMessageBox.Text = current.UnlockMessage;
 
+        IdleCheck.IsChecked = current.IdleEnabled;
+        IdleMinutesBox.Text = current.IdleMinutes.ToString(CultureInfo.InvariantCulture);
+        IdleMessageBox.Text = current.IdleMessage;
+
         EnabledCheck.IsChecked = current.PeriodicEnabled;
         IntervalBox.Text = current.IntervalMinutes.ToString(CultureInfo.InvariantCulture);
         PeriodicMessageBox.Text = current.PeriodicMessage;
@@ -75,6 +79,7 @@ public partial class SettingsWindow : Window
         RetryBox.Text = current.RetrySeconds.ToString(CultureInfo.InvariantCulture);
 
         SyncRetryAvailability();
+        SyncIdleMinutesAvailability();
     }
 
     /// <summary>
@@ -101,6 +106,7 @@ public partial class SettingsWindow : Window
     private void OnSaveClick(object sender, RoutedEventArgs e)
     {
         var unlockEnabled = UnlockCheck.IsChecked == true;
+        var idleEnabled = IdleCheck.IsChecked == true;
         var enabled = EnabledCheck.IsChecked == true;
         var pauseForMicrophone = PauseMicrophoneCheck.IsChecked == true;
         var pauseForFullScreen = PauseFullScreenCheck.IsChecked == true;
@@ -119,6 +125,17 @@ public partial class SettingsWindow : Window
             unlockMessage = ReminderSettings.DefaultMessage;
         }
 
+        if (!TryReadMessage(IdleMessageBox, out var idleMessage))
+        {
+            if (idleEnabled)
+            {
+                Refuse(MessageComplaint, IdleMessageBox);
+                return;
+            }
+
+            idleMessage = ReminderSettings.DefaultMessage;
+        }
+
         if (!TryReadMessage(PeriodicMessageBox, out var periodicMessage))
         {
             if (enabled)
@@ -128,6 +145,26 @@ public partial class SettingsWindow : Window
             }
 
             periodicMessage = ReminderSettings.DefaultMessage;
+        }
+
+        if (!TryReadIdleMinutes(out var idleMinutes))
+        {
+            // The idle minutes have two users: the idle reminder, and the periodic one, whose
+            // countdown a return from idle restarts (R-122). With both off nothing reads them.
+            if (idleEnabled || enabled)
+            {
+                Refuse(
+                    "Enter a whole number of minutes between "
+                    + ReminderSettings.MinIdleMinutes
+                    + " and "
+                    + ReminderSettings.MaxIdleMinutes
+                    + ".",
+                    IdleMinutesBox);
+
+                return;
+            }
+
+            idleMinutes = ReminderSettings.DefaultIdleMinutes;
         }
 
         if (!TryReadInterval(out var minutes))
@@ -176,6 +213,9 @@ public partial class SettingsWindow : Window
             UnlockEnabled = unlockEnabled,
             UnlockMessage = unlockMessage,
             PeriodicMessage = periodicMessage,
+            IdleEnabled = idleEnabled,
+            IdleMinutes = idleMinutes,
+            IdleMessage = idleMessage,
             PauseWhileMicrophoneInUse = pauseForMicrophone,
             PauseWhileFullScreen = pauseForFullScreen,
             RetrySeconds = seconds,
@@ -221,6 +261,26 @@ public partial class SettingsWindow : Window
     private void OnSwitchToggled(object sender, RoutedEventArgs e) => ClearError();
 
     /// <summary>
+    /// The idle minutes are shared by the idle reminder and the periodic one, whose countdown a
+    /// return from idle restarts, so their row follows both checkboxes; a complaint on screen
+    /// goes with the change (R-043).
+    /// </summary>
+    /// <param name="sender">The idle or the periodic checkbox; not read.</param>
+    /// <param name="e">The change; not read.</param>
+    private void OnIdleMinutesUserToggled(object sender, RoutedEventArgs e)
+    {
+        SyncIdleMinutesAvailability();
+        ClearError();
+    }
+
+    /// <summary>
+    /// Enables the idle minutes' row while the idle or the periodic reminder is ticked, and
+    /// greys it out otherwise.
+    /// </summary>
+    private void SyncIdleMinutesAvailability()
+        => IdleMinutesPanel.IsEnabled = IdleCheck.IsChecked == true || EnabledCheck.IsChecked == true;
+
+    /// <summary>
     /// Enables the retry gap's row while either pause is ticked, and greys it out otherwise.
     /// </summary>
     private void SyncRetryAvailability()
@@ -259,6 +319,19 @@ public partial class SettingsWindow : Window
                out minutes)
            && ReminderSettings.IsIntervalInRange(minutes);
 
+    /// <summary>Reads the idle minutes box.</summary>
+    /// <param name="minutes">
+    /// The number typed, when it is a whole number, in range or not; 0 when it is not.
+    /// </param>
+    /// <returns><c>true</c> when the box holds a whole number of minutes in range.</returns>
+    private bool TryReadIdleMinutes(out int minutes)
+        => int.TryParse(
+               IdleMinutesBox.Text.Trim(),
+               NumberStyles.Integer,
+               CultureInfo.InvariantCulture,
+               out minutes)
+           && ReminderSettings.IsIdleMinutesInRange(minutes);
+
     /// <summary>Reads the retry box.</summary>
     /// <param name="seconds">
     /// The number typed, when it is a whole number, in range or not; 0 when it is not.
@@ -286,7 +359,7 @@ public partial class SettingsWindow : Window
     /// Keeps non-digits out of the box. This is a convenience, not the validation: a paste
     /// goes around it, which is why Save parses the text again rather than trusting this.
     /// </summary>
-    /// <param name="sender">The interval box or the retry box; not read.</param>
+    /// <param name="sender">The interval, the idle minutes or the retry box; not read.</param>
     /// <param name="e">
     /// The text being typed; marked handled, and so dropped, when it holds a non-digit.
     /// </param>

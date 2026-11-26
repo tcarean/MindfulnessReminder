@@ -15,15 +15,20 @@
 - `src/MindfulnessReminder.Core/` — `net8.0`, **no UI dependencies**. Every rule the app has
   lives here, which is what makes it unit-testable; the test project references this and
   nothing else.
-  - `ReminderCoordinator.cs` — the single place that decides when a reminder appears. Both
-    sources of one (an unlock, and the periodic schedule) go through it, so the rules about
-    not stacking windows are written once. Owns the debounce, the already-showing check, and
-    the `IntervalSchedule`.
+  - `ReminderCoordinator.cs` — the single place that decides when a reminder appears. The
+    three sources of one (an unlock, a return from idle, and the periodic schedule) go through
+    it, so the rules about not stacking windows are written once. Owns the debounce, the
+    already-showing check, the `IntervalSchedule` and the `IdleReturnDetector`.
+  - `IdleReturnDetector.cs` — says when the user comes back and after how long: the distance
+    between two inputs on the system tick count, from the moment the user was last known to
+    be there. `LastInputReading.cs` — the tick count and the stamp of the last input as two
+    64-bit numbers, and the arithmetic that puts the 32-bit stamp there. See
+    `idle-reminder.md`.
   - `IntervalSchedule.cs` — the deadline arithmetic for the periodic reminder. No timer, no
     events, no UI. Read "The periodic reminder" below before touching it.
-  - `ReminderSettings.cs` — `record(bool PeriodicEnabled, int IntervalMinutes)` plus six
-    init-only properties: the unlock switch, the two messages, the two pauses and their retry
-    gap. Also the bounds, `Normalize()`, `NormalizeMessage()` and `IsMessageEmpty()`. Everything that builds
+  - `ReminderSettings.cs` — `record(bool PeriodicEnabled, int IntervalMinutes)` plus nine
+    init-only properties: the unlock switch, the idle switch and its minutes, the three
+    messages, the two pauses and their retry gap. Also the bounds, `Normalize()`, `NormalizeMessage()` and `IsMessageEmpty()`. Everything that builds
     settings goes through `Normalize`. The properties are init-only rather than more
     positional parameters so that `new ReminderSettings(true, 30)` goes on meaning what it
     always meant.
@@ -44,7 +49,8 @@
   - `DetectionLog.cs` — the timeline `--detect <seconds>` renders. See "Pausing for what the
     user is doing".
   - `IPeriodicTimer.cs`, `IClock.cs`, `ISessionMonitor.cs`, `IReminderPresenter.cs`,
-    `IRegistryStore.cs`, `IAutoStartManager.cs`, `IActivityMonitor.cs` — the seams. Each
+    `IRegistryStore.cs`, `IAutoStartManager.cs`, `IActivityMonitor.cs`,
+    `ILastInputSource.cs` — the seams. Each
     exists so a rule can be tested off a real machine; none has a second implementation in
     production.
   - `RegistryAutoStartManager.cs` / `StartupRegistrar.cs` — auto-start over `HKCU\...\Run`,
@@ -106,9 +112,11 @@
     `AboutWindow.xaml(.cs)` — the licence notice, a window rather than a `MessageBox` since
     the dark theme; it displays `LicenseInfo.AboutText` and composes nothing itself.
   - `SystemEventsSessionMonitor.cs`, `DispatcherPeriodicTimer.cs`,
-    `WpfReminderPresenter.cs`, `WindowsRegistryStore.cs`, `WindowsActivityMonitor.cs` —
-    the adapters. The last one reads the `ConsentStore` capture-usage keys and calls
-    `SHQueryUserNotificationState`, and interprets neither.
+    `WpfReminderPresenter.cs`, `WindowsRegistryStore.cs`, `WindowsActivityMonitor.cs`,
+    `WindowsLastInputSource.cs` — the adapters. `WindowsActivityMonitor` reads the
+    `ConsentStore` capture-usage keys and calls `SHQueryUserNotificationState`, and interprets
+    neither; `WindowsLastInputSource` calls `GetLastInputInfo` and reads the tick count, and
+    interprets neither.
   - `Theme/DarkTheme.xaml` — the dark palette and the control templates that go with it.
     Merged into `SettingsWindow` **alone** (and into `AboutWindow`, since 432edfd: ADR 0064). See "The dark theme".
   - `ImmersiveDarkMode.cs` — the one P/Invoke that darkens a window's title bar.

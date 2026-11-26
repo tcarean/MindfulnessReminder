@@ -25,7 +25,7 @@ public interface IReminderPresenter
 
     /// <summary>
     /// Shows a reminder that says <paramref name="message"/>. The coordinator chooses the
-    /// text, because the coordinator is what knows which of the two reminders this is;
+    /// text, because the coordinator is what knows which of the three reminders this is;
     /// the presenter only draws what it is handed.
     /// </summary>
     /// <param name="message">What the reminder says, drawn as given.</param>
@@ -35,4 +35,11 @@ public interface IReminderPresenter
     /// Raises the reminder that is already showing. It keeps the text it opened with.
     /// </summary>
     void BringToFront();
+
+    /// <summary>
+    /// Closes the reminder that is on screen, or drops the one scheduled to appear, so that
+    /// <see cref="IsShowing"/> is false when the call returns and the next <see cref="Show"/>
+    /// opens a window of its own (R-124). Does nothing when no reminder is showing.
+    /// </summary>
+    void Close();
 }

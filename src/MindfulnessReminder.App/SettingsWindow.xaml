@@ -65,12 +65,16 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!--
-            Two reminders, two switches, one panel under each. The two are independent of
+            Three reminders, three switches, one panel under each. They are independent of
             each other, which the layout says by giving them the same shape: a switch, and
-            under it everything that only matters while that switch is on.
+            under it everything that only matters while that switch is on. The one exception
+            is the idle minutes, which the periodic reminder uses too.
         -->
         <CheckBox Grid.Row="0"
                   x:Name="UnlockCheck"
@@ -111,12 +115,75 @@
                 Background="{StaticResource SeparatorBrush}" />
 
         <CheckBox Grid.Row="3"
+                  x:Name="IdleCheck"
+                  Margin="0,18,0,0"
+                  Content="Remind me when I come back from idle"
+                  FontWeight="SemiBold"
+                  Checked="OnIdleMinutesUserToggled"
+                  Unchecked="OnIdleMinutesUserToggled" />
+
+        <StackPanel Grid.Row="4" Margin="24,14,0,0">
+            <!--
+                The idle minutes are not bound to the checkbox above, as the message under them
+                is: a return from idle also restarts the countdown of the reminder below, with
+                this reminder off, so the number is available while EITHER of the two is
+                ticked. That is an OR again, set in code as for the retry gap.
+            -->
+            <StackPanel x:Name="IdleMinutesPanel">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="After" VerticalAlignment="Center" />
+
+                    <TextBox x:Name="IdleMinutesBox"
+                             Width="56"
+                             Margin="8,0,8,0"
+                             MaxLength="3"
+                             TextAlignment="Center"
+                             VerticalContentAlignment="Center"
+                             Padding="2"
+                             PreviewTextInput="OnIntervalPreviewTextInput"
+                             TextChanged="OnAnyTextChanged" />
+
+                    <TextBlock Text="minutes without keyboard or mouse" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <TextBlock Margin="0,8,0,0"
+                           FontSize="11"
+                           TextWrapping="Wrap"
+                           Style="{StaticResource HintTextStyle}"
+                           Text="Between 1 and 480 minutes. Coming back also restarts the countdown below." />
+            </StackPanel>
+
+            <Grid Margin="0,12,0,0"
+                  IsEnabled="{Binding IsChecked, ElementName=IdleCheck}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Grid.Column="0" Text="Message" VerticalAlignment="Center" />
+
+                <TextBox Grid.Column="1"
+                         x:Name="IdleMessageBox"
+                         Margin="8,0,0,0"
+                         MaxLength="{x:Static core:ReminderSettings.MaxMessageLength}"
+                         VerticalContentAlignment="Center"
+                         Padding="4,2"
+                         TextChanged="OnAnyTextChanged" />
+            </Grid>
+        </StackPanel>
+
+        <Border Grid.Row="5"
+                Height="1"
+                Margin="0,20,0,0"
+                Background="{StaticResource SeparatorBrush}" />
+
+        <CheckBox Grid.Row="6"
                   x:Name="EnabledCheck"
                   Margin="0,18,0,0"
                   Content="Remind me while I work"
                   FontWeight="SemiBold"
-                  Checked="OnSwitchToggled"
-                  Unchecked="OnSwitchToggled" />
+                  Checked="OnIdleMinutesUserToggled"
+                  Unchecked="OnIdleMinutesUserToggled" />
 
         <!--
             Requirement: with the feature switched off the interval and the message must read
@@ -125,7 +192,7 @@
             template in the theme carries its own disabled trigger so this still shows
             through on a dark window.
         -->
-        <StackPanel Grid.Row="4"
+        <StackPanel Grid.Row="7"
                     Margin="24,14,0,0"
                     IsEnabled="{Binding IsChecked, ElementName=EnabledCheck}">
 
@@ -174,7 +241,7 @@
             </Grid>
         </StackPanel>
 
-        <Border Grid.Row="5"
+        <Border Grid.Row="8"
                 Height="1"
                 Margin="0,20,0,0"
                 Background="{StaticResource SeparatorBrush}" />
@@ -184,7 +251,7 @@
             panel, because they belong to neither: they hold back whichever reminder is
             about to appear, and each reminder can be switched on without the other.
         -->
-        <StackPanel Grid.Row="6" Margin="0,18,0,0">
+        <StackPanel Grid.Row="9" Margin="0,18,0,0">
             <CheckBox x:Name="PauseMicrophoneCheck"
                       Content="Pause while the microphone or camera is in use"
                       FontWeight="SemiBold"
@@ -228,7 +295,7 @@
             </StackPanel>
         </StackPanel>
 
-        <TextBlock Grid.Row="7"
+        <TextBlock Grid.Row="10"
                    x:Name="ErrorText"
                    Margin="0,14,0,0"
                    FontSize="11"
@@ -236,7 +303,7 @@
                    TextWrapping="Wrap"
                    Visibility="Collapsed" />
 
-        <StackPanel Grid.Row="8"
+        <StackPanel Grid.Row="11"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Margin="0,22,0,0">

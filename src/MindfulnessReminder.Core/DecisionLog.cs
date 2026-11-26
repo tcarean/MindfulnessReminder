@@ -20,11 +20,14 @@ using System.Text;
 
 namespace MindfulnessReminder.Core;
 
-/// <summary>Which of the two reminders a log line is about (R-112).</summary>
+/// <summary>Which of the three reminders a log line is about (R-112).</summary>
 public enum ReminderKind
 {
     /// <summary>The reminder shown on an unlock (R-010).</summary>
     Unlock,
+
+    /// <summary>The reminder shown on the return from idle (R-121).</summary>
+    Idle,
 
     /// <summary>The reminder shown at the interval (R-021).</summary>
     Periodic,
@@ -103,8 +106,10 @@ public static class DecisionLog
     /// <summary>Every setting in one line, as the settings lines use it (R-113).</summary>
     /// <param name="settings">The settings to describe; not null.</param>
     /// <returns>
-    /// <c>periodic on every 30 min, unlock on, pause for mic on, pause for full screen on, retry
-    /// 20 s, messages "Ground yourself" / "Ground yourself"</c>, with the values in force.
+    /// <c>periodic on every 30 min, unlock on, idle on after 20 min, pause for mic on, pause for
+    /// full screen on, retry 20 s, messages "Ground yourself" / "Ground yourself" / "Ground
+    /// yourself"</c>, with the values in force; the messages are the unlock, the idle and the
+    /// periodic one, in that order.
     /// </returns>
     public static string Summary(ReminderSettings settings)
     {
@@ -112,10 +117,12 @@ public static class DecisionLog
 
         return "periodic " + OnOff(settings.PeriodicEnabled)
                + " every " + Number(settings.IntervalMinutes) + " min, unlock " + OnOff(settings.UnlockEnabled)
+               + ", idle " + OnOff(settings.IdleEnabled) + " after " + Number(settings.IdleMinutes) + " min"
                + ", pause for mic " + OnOff(settings.PauseWhileMicrophoneInUse)
                + ", pause for full screen " + OnOff(settings.PauseWhileFullScreen)
                + ", retry " + Number(settings.RetrySeconds) + " s, messages \""
-               + settings.UnlockMessage + "\" / \"" + settings.PeriodicMessage + "\"";
+               + settings.UnlockMessage + "\" / \"" + settings.IdleMessage + "\" / \""
+               + settings.PeriodicMessage + "\"";
     }
 
     /// <summary>The words for a reason a reminder was held back or skipped.</summary>
@@ -131,32 +138,54 @@ public static class DecisionLog
     /// <summary>A reminder that appeared (R-112).</summary>
     /// <param name="kind">Which reminder.</param>
     /// <param name="message">What it said; not null.</param>
-    /// <returns><c>Unlock reminder shown: &lt;message&gt;</c> or the periodic one.</returns>
+    /// <returns><c>Unlock reminder shown: &lt;message&gt;</c>, or the idle or the periodic one.</returns>
     public static string ReminderShown(ReminderKind kind, string message)
     {
         ArgumentNullException.ThrowIfNull(message);
         return Name(kind) + " shown: " + message;
     }
 
+    /// <summary>
+    /// The reminder of a return that closed a reminder left open and took its place (R-124).
+    /// </summary>
+    /// <param name="kind">Which reminder was shown: the unlock or the idle one.</param>
+    /// <param name="message">What it said; not null.</param>
+    /// <returns><c>&lt;kind&gt; reminder shown in place of the open one: &lt;message&gt;</c>.</returns>
+    public static string ShownInPlace(ReminderKind kind, string message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        return Name(kind) + " shown in place of the open one: " + message;
+    }
+
+    /// <summary>A return from idle, whatever becomes of its reminder (R-122).</summary>
+    /// <param name="idle">How long the user was away; whole minutes are kept, rounded down.</param>
+    /// <returns><c>Back from idle after &lt;N&gt; min</c>.</returns>
+    public static string BackFromIdle(TimeSpan idle)
+        => "Back from idle after " + Number((long)idle.TotalMinutes) + " min";
+
+    /// <summary>A return whose reminder is switched off (R-013, R-121).</summary>
+    /// <param name="kind">Which reminder: the unlock or the idle one.</param>
+    /// <returns><c>&lt;kind&gt; reminder skipped: switched off</c>.</returns>
+    public static string SkippedOff(ReminderKind kind) => Name(kind) + " skipped: switched off";
+
+    /// <summary>A return within the debounce of the last reminder (R-011, R-121).</summary>
+    /// <param name="kind">Which reminder: the unlock or the idle one.</param>
+    /// <param name="since">How long ago the last reminder was shown; whole seconds are kept.</param>
+    /// <returns><c>&lt;kind&gt; reminder skipped: one shown &lt;N&gt; s ago</c>.</returns>
+    public static string SkippedRecent(ReminderKind kind, TimeSpan since)
+        => Name(kind) + " skipped: one shown " + Number((long)since.TotalSeconds) + " s ago";
+
+    /// <summary>The reminder of a return skipped for a pause (R-014, R-121).</summary>
+    /// <param name="kind">Which reminder: the unlock or the idle one.</param>
+    /// <param name="reason">Why; not <see cref="ReminderSuppression.None"/>.</param>
+    /// <returns><c>&lt;kind&gt; reminder skipped: &lt;reason&gt;</c>.</returns>
+    public static string Skipped(ReminderKind kind, ReminderSuppression reason)
+        => Name(kind) + " skipped: " + Reason(reason);
+
     /// <summary>A reminder that found its window open and raised it instead (R-112).</summary>
     /// <param name="kind">Which reminder.</param>
     /// <returns><c>&lt;kind&gt; reminder: window already open, brought to front</c>.</returns>
     public static string BroughtToFront(ReminderKind kind) => Name(kind) + ": window already open, brought to front";
-
-    /// <summary>An unlock with the unlock reminder switched off (R-013).</summary>
-    /// <returns><c>Unlock reminder skipped: switched off</c>.</returns>
-    public static string UnlockSkippedOff() => "Unlock reminder skipped: switched off";
-
-    /// <summary>An unlock within the debounce of the last reminder (R-011).</summary>
-    /// <param name="since">How long ago the last reminder was shown; whole seconds are kept.</param>
-    /// <returns><c>Unlock reminder skipped: one shown &lt;N&gt; s ago</c>.</returns>
-    public static string UnlockSkippedRecent(TimeSpan since)
-        => "Unlock reminder skipped: one shown " + Number((long)since.TotalSeconds) + " s ago";
-
-    /// <summary>An unlock reminder skipped for a pause (R-014).</summary>
-    /// <param name="reason">Why; not <see cref="ReminderSuppression.None"/>.</param>
-    /// <returns><c>Unlock reminder skipped: &lt;reason&gt;</c>.</returns>
-    public static string UnlockSkipped(ReminderSuppression reason) => "Unlock reminder skipped: " + Reason(reason);
 
     /// <summary>A periodic reminder held back for the first time, or for a new reason (R-033).</summary>
     /// <param name="reason">Why; not <see cref="ReminderSuppression.None"/>.</param>
@@ -311,8 +340,13 @@ public static class DecisionLog
 
     /// <summary>The words a line starts with for each reminder.</summary>
     /// <param name="kind">Which reminder.</param>
-    /// <returns><c>Unlock reminder</c> or <c>Periodic reminder</c>.</returns>
-    private static string Name(ReminderKind kind) => kind == ReminderKind.Unlock ? "Unlock reminder" : "Periodic reminder";
+    /// <returns><c>Unlock reminder</c>, <c>Idle reminder</c> or <c>Periodic reminder</c>.</returns>
+    private static string Name(ReminderKind kind) => kind switch
+    {
+        ReminderKind.Unlock => "Unlock reminder",
+        ReminderKind.Idle => "Idle reminder",
+        _ => "Periodic reminder",
+    };
 
     /// <summary>A switch, as the summary writes it.</summary>
     /// <param name="value">The switch.</param>

@@ -30,8 +30,9 @@ public class DecisionLogTests
     private const string Banner = "Mindfulness Reminder 1.4.0";
 
     private const string DefaultSummary =
-        "periodic on every 30 min, unlock on, pause for mic on, pause for full screen on, retry 20 s, "
-        + "messages \"Ground yourself\" / \"Ground yourself\"";
+        "periodic on every 30 min, unlock on, idle on after 20 min, pause for mic on, "
+        + "pause for full screen on, retry 20 s, "
+        + "messages \"Ground yourself\" / \"Ground yourself\" / \"Ground yourself\"";
 
     private const string ValueName = "MindfulnessReminder";
     private const string ExePath = @"C:\Apps\MindfulnessReminder\MindfulnessReminder.exe";
@@ -132,14 +133,18 @@ public class DecisionLogTests
             UnlockEnabled = false,
             UnlockMessage = "Breathe",
             PeriodicMessage = "Stretch",
+            IdleEnabled = false,
+            IdleMinutes = 10,
+            IdleMessage = "Welcome back",
             PauseWhileMicrophoneInUse = false,
             PauseWhileFullScreen = true,
             RetrySeconds = 60,
         };
 
         Assert.Equal(
-            "periodic off every 45 min, unlock off, pause for mic off, pause for full screen on, retry 60 s, "
-            + "messages \"Breathe\" / \"Stretch\"",
+            "periodic off every 45 min, unlock off, idle off after 10 min, pause for mic off, "
+            + "pause for full screen on, retry 60 s, "
+            + "messages \"Breathe\" / \"Welcome back\" / \"Stretch\"",
             DecisionLog.Summary(changed));
     }
 
@@ -152,6 +157,7 @@ public class DecisionLogTests
             [
                 "Settings loaded: " + DefaultSummary + "; defaults used for PeriodicRemindersEnabled, "
                 + "PeriodicIntervalMinutes, UnlockReminderEnabled, UnlockMessage, PeriodicMessage, "
+                + "IdleReminderEnabled, IdleMinutes, IdleMessage, "
                 + "PauseWhileMicrophoneInUse, PauseWhileFullScreen, PauseRetrySeconds",
             ],
             _log.Lines);
@@ -267,8 +273,9 @@ public class DecisionLogTests
         store.Load();
 
         Assert.Equal(
-            "Settings loaded: periodic on every 1 min, unlock on, pause for mic on, pause for full screen on, "
-            + "retry 20 s, messages \"" + new string('x', 50) + "\" / \"" + new string('y', 49) + "\""
+            "Settings loaded: periodic on every 1 min, unlock on, idle on after 20 min, pause for mic on, "
+            + "pause for full screen on, retry 20 s, messages \"" + new string('x', 50)
+            + "\" / \"Ground yourself\" / \"" + new string('y', 49) + "\""
             + "; clamped PeriodicIntervalMinutes 0 -> 1"
             + "; cut UnlockMessage 70 -> 50; cut PeriodicMessage 60 -> 49",
             Assert.Single(_log.Lines));
@@ -314,7 +321,7 @@ public class DecisionLogTests
         store.Load();
 
         Assert.Equal(
-            "Settings loaded: " + DefaultSummary.Replace("\"Ground yourself\" /", "\"Breathe\" /"),
+            "Settings loaded: " + DefaultSummary.Replace("messages \"Ground yourself\" /", "messages \"Breathe\" /"),
             Assert.Single(_log.Lines));
     }
 

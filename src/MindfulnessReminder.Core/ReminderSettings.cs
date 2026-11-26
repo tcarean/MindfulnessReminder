@@ -18,14 +18,15 @@
 namespace MindfulnessReminder.Core;
 
 /// <summary>
-/// What the Settings window edits: whether each of the two reminders runs at all, what each
-/// of them says, how far apart the periodic ones are, and the two conditions under which
-/// any reminder is held back.
+/// What the Settings window edits: whether each of the three reminders runs at all, what each
+/// of them says, how far apart the periodic ones are, after how long without input the user
+/// counts as away, and the two conditions under which any reminder is held back.
 ///
-/// The two reminders -- the one on unlock and the periodic one -- are independent. Each has
-/// its own switch and its own message, and neither switch has any say over the other: the
-/// periodic schedule still restarts on every unlock with the unlock reminder turned off,
-/// and the unlock reminder still appears with the periodic one turned off.
+/// The three reminders -- the one on unlock, the one on the return from idle and the periodic
+/// one -- are independent. Each has its own switch and its own message, and no switch has any
+/// say over another: the periodic schedule still restarts on every unlock and on every return
+/// from idle with those reminders turned off, and they still appear with the periodic one
+/// turned off.
 ///
 /// The interval is kept as whole minutes because that is the unit the user types and the
 /// unit the tray tooltip counts down in; anything finer would be a number nobody can enter.
@@ -33,7 +34,7 @@ namespace MindfulnessReminder.Core;
 /// tick, and they are enforced on the way out of the registry as well as in the dialog,
 /// because a hand-edited registry value must not be able to do that either.
 ///
-/// The pause settings, the unlock switch and the two messages are init-only properties
+/// The pause settings, the unlock and idle settings and the messages are init-only properties
 /// rather than more positional parameters. That is not tidiness: every one of them has a
 /// default that is the same on a fresh machine and in a hand-written test, so writing it
 /// out at every call site would be repetition with nothing to say, and
@@ -68,7 +69,16 @@ public sealed record ReminderSettings(bool PeriodicEnabled, int IntervalMinutes)
 
     public const int DefaultRetrySeconds = 20;
 
-    /// <summary>What both reminders said before the text became a setting.</summary>
+    /// <summary>One minute, the shortest absence the user can ask to be met after.</summary>
+    public const int MinIdleMinutes = 1;
+
+    /// <summary>Eight hours, the bound of the interval: one range for both numbers of minutes.</summary>
+    public const int MaxIdleMinutes = 480;
+
+    /// <summary>Twenty minutes without input, which the owner chose as "away" (ADR 0092).</summary>
+    public const int DefaultIdleMinutes = 20;
+
+    /// <summary>What every reminder said before the text became a setting.</summary>
     public const string DefaultMessage = "Ground yourself";
 
     /// <summary>
@@ -80,8 +90,8 @@ public sealed record ReminderSettings(bool PeriodicEnabled, int IntervalMinutes)
     public const int MaxMessageLength = 50;
 
     /// <summary>
-    /// What a machine with no saved settings gets: both reminders on, every 30 minutes, both
-    /// pauses on, and the same message on each. Everything but the two positional values
+    /// What a machine with no saved settings gets: the three reminders on, every 30 minutes,
+    /// idle after 20, both pauses on, and the same message on each. Everything but the two positional values
     /// comes from the property initializers below rather than from here, so each default is
     /// written once.
     /// </summary>
@@ -101,6 +111,26 @@ public sealed record ReminderSettings(bool PeriodicEnabled, int IntervalMinutes)
     public string PeriodicMessage { get; init; } = DefaultMessage;
 
     /// <summary>
+    /// Whether a reminder appears when the user comes back after <see cref="IdleMinutes"/>
+    /// without input (R-121). Independent of the other two switches; with it off a return still
+    /// restarts the periodic countdown (R-122).
+    /// </summary>
+    public bool IdleEnabled { get; init; } = true;
+
+    /// <summary>
+    /// The minutes without keyboard or mouse input, the workstation unlocked, after which the
+    /// next input is a return from idle; <see cref="Normalize"/> clamps it to
+    /// <see cref="MinIdleMinutes"/> to <see cref="MaxIdleMinutes"/>.
+    /// </summary>
+    public int IdleMinutes { get; init; } = DefaultIdleMinutes;
+
+    /// <summary>
+    /// What the reminder shown on the return from idle says. Never empty after
+    /// <see cref="Normalize"/>.
+    /// </summary>
+    public string IdleMessage { get; init; } = DefaultMessage;
+
+    /// <summary>
     /// Hold a reminder back while the microphone or the camera is live -- a call, a meeting,
     /// a recording. Independent of <see cref="PeriodicEnabled"/>: it governs the unlock
     /// reminder too.
@@ -117,16 +147,19 @@ public sealed record ReminderSettings(bool PeriodicEnabled, int IntervalMinutes)
 
     public TimeSpan RetryInterval => TimeSpan.FromSeconds(RetrySeconds);
 
+    /// <summary>The stretch without input from which the next input is a return from idle.</summary>
+    public TimeSpan IdleThreshold => TimeSpan.FromMinutes(IdleMinutes);
+
     /// <summary>True when either pause is switched on and the activity monitor is worth asking.</summary>
     public bool PausesForAnything => PauseWhileMicrophoneInUse || PauseWhileFullScreen;
 
     /// <summary>
-    /// Clamps both numbers into range and both messages into shape. Everything that builds
-    /// settings goes through this.
+    /// Clamps the three numbers into range and the three messages into shape. Everything that
+    /// builds settings goes through this.
     /// </summary>
     /// <returns>
-    /// These settings with both numbers clamped and both messages normalized; this same
-    /// instance when nothing needed changing.
+    /// These settings with the numbers clamped and the messages normalized; this same instance
+    /// when nothing needed changing.
     /// </returns>
     public ReminderSettings Normalize()
     {
@@ -144,15 +177,29 @@ public sealed record ReminderSettings(bool PeriodicEnabled, int IntervalMinutes)
             _ => normalized,
         };
 
+        normalized = normalized.IdleMinutes switch
+        {
+            < MinIdleMinutes => normalized with { IdleMinutes = MinIdleMinutes },
+            > MaxIdleMinutes => normalized with { IdleMinutes = MaxIdleMinutes },
+            _ => normalized,
+        };
+
         var unlockMessage = NormalizeMessage(normalized.UnlockMessage);
         var periodicMessage = NormalizeMessage(normalized.PeriodicMessage);
+        var idleMessage = NormalizeMessage(normalized.IdleMessage);
 
         // A "with" allocates, so it is skipped when there is nothing to change: Normalize
         // runs on every load and every save, and most of them find the messages as written.
         return ReferenceEquals(unlockMessage, normalized.UnlockMessage)
                && ReferenceEquals(periodicMessage, normalized.PeriodicMessage)
+               && ReferenceEquals(idleMessage, normalized.IdleMessage)
             ? normalized
-            : normalized with { UnlockMessage = unlockMessage, PeriodicMessage = periodicMessage };
+            : normalized with
+            {
+                UnlockMessage = unlockMessage,
+                PeriodicMessage = periodicMessage,
+                IdleMessage = idleMessage,
+            };
     }
 
     /// <summary>
@@ -259,6 +306,15 @@ public sealed record ReminderSettings(bool PeriodicEnabled, int IntervalMinutes)
     /// </returns>
     public static bool IsIntervalInRange(int minutes)
         => minutes is >= MinIntervalMinutes and <= MaxIntervalMinutes;
+
+    /// <summary>Checks idle minutes typed in the dialog against the bounds.</summary>
+    /// <param name="minutes">The stretch without input, in minutes.</param>
+    /// <returns>
+    /// <c>true</c> when <paramref name="minutes"/> is something the dialog may accept: from
+    /// <see cref="MinIdleMinutes"/> to <see cref="MaxIdleMinutes"/>.
+    /// </returns>
+    public static bool IsIdleMinutesInRange(int minutes)
+        => minutes is >= MinIdleMinutes and <= MaxIdleMinutes;
 
     /// <summary>Checks a retry gap typed in the dialog against the bounds.</summary>
     /// <param name="seconds">The retry gap, in seconds.</param>

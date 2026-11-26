@@ -46,7 +46,9 @@ Rules that are easy to break:
   anyway.
 - **A periodic reminder is POSTPONED; an unlock reminder is SKIPPED.** The unlock already
   restarted the schedule, so a reminder is coming; a one-shot retry beside the periodic one
-  would be a second deadline to keep in step with the first.
+  would be a second deadline to keep in step with the first. The reminder of a return from
+  idle is skipped in the same way, and a reminder left open is then not closed
+  (`idle-reminder.md`).
 - **`IntervalSchedule` compares the backwards-clock guard against `_armedSpan`, not against
   the interval.** A retry gap longer than the interval -- 300 s against a 1-minute interval --
   would otherwise look like a clock jump, reset the schedule and throw the postponement away.
@@ -59,7 +61,10 @@ Rules that are easy to break:
   going to arrive, and the whole feature would be invisible until the interval happened to
   elapse. That is exactly how it was first written, and it was wrong. A reading stamped ahead
   of the clock, after the clock moved back, counts as old, so the next idle tick reads again
-  (`periodic-reminder.md` has the rule and its tests).
+  (`periodic-reminder.md` has the rule and its tests). The same readings tell the idle
+  detector that the user is there during a call or a film, and with the periodic reminder off
+  and the idle one on they are taken for that alone, `Suppression` staying `None`
+  (`idle-reminder.md`).
 - **No cap on how long a reminder is held back.** That is the requirement, and the tooltip
   carries the reason so a quiet tray icon can be told from a broken one.
 

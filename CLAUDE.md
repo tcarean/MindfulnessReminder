@@ -1,9 +1,10 @@
 # Mindfulness Reminder
 
 A tray-resident break reminder for Windows. It shows an always-on-top reminder window on
-every workstation unlock, and at a configurable interval while the user works -- unless the
-user is on a call or in a full-screen application, in which case it waits. The two reminders
-have a switch and a message each, and both say "Ground yourself" until changed. .NET 8,
+every workstation unlock, when the user comes back after a while without input, and at a
+configurable interval while the user works -- unless the user is on a call or in a full-screen
+application, in which case it waits. The three reminders have a switch and a message each, and
+all say "Ground yourself" until changed. .NET 8,
 **zero external dependencies**: WPF for the windows, Windows Forms for the tray icon, its menu
 and `Screen`, both from the WindowsDesktop shared framework (ADR 0041).
 
@@ -44,8 +45,8 @@ and `Screen`, both from the WindowsDesktop shared framework (ADR 0041).
 ## Layout
 
 - `src/MindfulnessReminder.Core/` - `net8.0`, no UI dependency: every rule the app has
-  (`ReminderCoordinator.cs`, `IntervalSchedule.cs`, `ReminderSettings.cs`,
-  `SuppressionPolicy.cs`, `TrayTooltip.cs`, `DetectionLog.cs`, the settings store, auto-start,
+  (`ReminderCoordinator.cs`, `IntervalSchedule.cs`, `IdleReturnDetector.cs`,
+  `ReminderSettings.cs`, `SuppressionPolicy.cs`, `TrayTooltip.cs`, `DetectionLog.cs`, the settings store, auto-start,
   placement, version and licence) and the seams the adapters fill. All of it unit tested.
 - `src/MindfulnessReminder.App/` - `net8.0-windows`, `WinExe`, the binary is
   `MindfulnessReminder.exe`: the three windows, the tray icon, the dark theme, and one Windows
@@ -94,8 +95,17 @@ Mindfulness Reminder's own; one that extends a process rule names it.
 - **Read the device, not the window title.** A call is the `ConsentStore` capture record;
   full screen is `SHQueryUserNotificationState` mapped in Core, and `QUNS_NOT_PRESENT` must
   not suppress. Do not reintroduce a table of window titles (ADR 0050, ADR 0051).
-- **A periodic reminder is postponed, an unlock reminder is skipped**, and there is no cap on
-  how long one is held back; the tooltip carries the reason (ADR 0052).
+- **A periodic reminder is postponed, an unlock or idle reminder is skipped**, and there is
+  no cap on how long one is held back; the tooltip carries the reason (ADR 0052, ADR 0093).
+- **Idle is a distance between two inputs on the system tick count.** `IdleReturnDetector`
+  measures from the last input, a busy reading of the activity monitor, an unlock, a save or
+  the start, whichever is latest; never a count of ticks, never the wall clock. Locked time is
+  not idle, the two pause switches say what "busy" is, and idle is measured with the idle
+  reminder off too (ADR 0092).
+- **A return replaces, it never joins.** An unlock and a return from idle restart the
+  countdown first; then the debounce, the pauses and the window, in that order, and a reminder
+  left open is closed for the return's own. A periodic reminder due over an open window still
+  raises it (ADR 0093).
 - **The activity monitor is never read on the one-second tick**: when a reminder is due, once
   per retry, and every 10 s idle so the tooltip is current (ADR 0053).
 - **The coordinator picks the text, the presenter draws it.** `BringToFront` takes nothing;
@@ -108,7 +118,7 @@ Mindfulness Reminder's own; one that extends a process rule names it.
 - **The dark theme is merged per window, never into `Application.Resources`.** Every template
   carries its own disabled trigger; the palette is repeated in `DarkMenuRenderer` and never
   moves into Core (ADR 0064, ADR 0065).
-- **Settings are strings, read forgivingly.** Eight string values under
+- **Settings are strings, read forgivingly.** Eleven string values under
   `HKCU\Software\MindfulnessReminder`, clamped or defaulted on reading, never rejected; the
   Settings dialog is the one place that refuses (ADR 0061).
 - **The tray tooltip fits 63 characters.** `TrayTooltip` is the pure function that proves it
@@ -152,6 +162,8 @@ edit:
   `docs/design/pausing.md` and ADR 0050 to ADR 0054.
 - `ReminderSettings`, `HandleUnlock`, the messages: `docs/design/two-reminders.md` and ADR
   0055 to ADR 0058.
+- `IdleReturnDetector`, `HandleIdleReturn`, `ShowReturnReminder`, `SyncTimer`,
+  `IReminderPresenter.Close`: `docs/design/idle-reminder.md`, ADR 0092 and ADR 0093.
 - Any XAML, a new window: `docs/design/dark-theme.md` and `docs/design/windows.md`, ADR 0060,
   ADR 0064 to ADR 0066.
 - A new setting: `docs/design/settings-storage.md` and ADR 0061.

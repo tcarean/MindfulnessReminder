@@ -8,6 +8,13 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 
 ### Added
 
+- A third reminder, **Remind me when I come back from idle**: it appears at the first key or
+  mouse move after 20 minutes without any, the computer unlocked. Its switch, its minutes (1
+  to 480) and its message are in Settings and in three new registry values,
+  `IdleReminderEnabled`, `IdleMinutes` and `IdleMessage`. Locked time is not idle, and a call
+  or a full-screen application counts as being there while its pause switch is on (R-120 to
+  R-125; ADR 0092).
+- `--detect` shows how long ago the keyboard or the mouse was last used (R-080).
 - The decision log says when the clock was moved back and the countdown started over:
   `Clock moved back: countdown restarted`. Until now the next reminder came at a time nothing
   in the file explained (R-112; ADR 0090).
@@ -17,6 +24,15 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 
 ### Changed
 
+- Coming back from idle restarts the countdown of the periodic reminder, as unlocking already
+  did, also with the idle reminder switched off (R-122; ADR 0093).
+- An unlock, or a return from idle, that finds a reminder still open closes it and shows its
+  own, so that two are never on screen. Until now the open one was brought to the front with
+  its text; it still is within two seconds of the last reminder, and when a periodic reminder
+  falls due over it (R-012, R-124; ADR 0093).
+- With the periodic reminder off and the idle reminder on, the application ticks once a
+  second and reads the microphone and full-screen state every ten seconds, where it did
+  neither before (R-125).
 - The balloon of a copy that Windows started again now reads `Restarted by Windows. If an
   error caused it, the details are in the Windows Application log.` Windows also restarts the
   copy after a hang or an installer, and `Restarted after an error.` then pointed to a log
