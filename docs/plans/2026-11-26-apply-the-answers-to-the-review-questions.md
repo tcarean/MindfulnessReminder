@@ -161,3 +161,7 @@ no registry, no timer).
   taken from the reminder by a window of the measuring script's own; the taskbar refused it.
   The 50-character sentence wraps to two lines, not three, so fifty `W` were measured for a
   text of more lines.
+- **CR-21 was fixed in this task**, which the plan had left out: the owner, shown the figures
+  and the two directions the same day, chose the recommended one and had it done on this
+  branch, which was not yet merged (ADR 0091, `47ae3c8`). No plan of its own: the direction
+  and the check, the same measurement again, were already in the entry.

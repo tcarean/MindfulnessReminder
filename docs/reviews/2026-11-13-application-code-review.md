@@ -48,7 +48,7 @@ fixes land.
 | CR-18 | S4 | R-113's combined suffixes are not pinned | fixed in `482328e` |
 | CR-19 | S4 | `R032_The_full_screen_switch...` does not show the switch turning anything off | fixed in `421d82e` |
 | CR-20 | S4 | `IDecisionLog`'s comment places its implementation in App | fixed in `5e4b28b` |
-| CR-21 | S3 | A message of two lines is scaled down, and rescales as `Close` gains and loses the focus | open: the owner's choice first |
+| CR-21 | S3 | A message of two lines is scaled down, and rescales as `Close` gains and loses the focus | fixed in `47ae3c8` |
 
 A status of `fixed in` names the commit of the fix, on `main` once its branch is merged; the
 entry below says what was done and what is left for the owner to look at. An entry not marked
@@ -58,9 +58,9 @@ is open, and a fix session takes the first open one in "Suggested order".
 it in their own copy, and nothing in it is started before that, the log line its direction
 mentions included. On 2026-11-26 the owner answered Q2 to Q9, each with its recommendation
 (ADR 0090; what was done is under each question), and had U4 measured: it is confirmed and
-entered as CR-21, which waits for the owner's choice between two directions. What else is left
-is not a fix task either: U1 to U3, U5 and U6 wait for someone to observe them ("Unverified
-claims").
+entered as CR-21, which the owner had fixed the same day by the direction recommended. What
+else is left is not a fix task either: U1 to U3, U5 and U6 wait for someone to observe them
+("Unverified claims").
 
 No S1 was found: for a clock that only moves forward, with a registry that accepts writes, the
 reviewers and the probes found the reminders appearing and being held back as
@@ -427,7 +427,17 @@ No tray start was made from the worktree: it would repair the auto-start entry t
   that one line fits. Recommendation: the first; R-072 keeps its wording either way. ADR 0058
   is merged, so it is corrected by a dated note or a new record (ADR 0024). The window is App
   (ADR 0042): the check is this measurement again, not a test.
-- Status: open. Entered on 2026-11-26 from U4; waits for the owner's choice.
+- Status: fixed in `47ae3c8`, 2026-11-26. The owner chose the first direction (ADR 0091). The
+  margins of the `Viewbox` are 15 and 10, which leaves the row 82 high, and the border of
+  `Close` is always 2 thick, transparent without the focus. The measurement of the entry,
+  run again on the worktree build, is the check, the first one being its red: one line and
+  the three messages of two lines read 1.000 with `Close` focused and not focused (they were
+  0.892 and 0.946), the button 43 high in both states (it was 43 and 39), and fifty `W`
+  0.416, still scaled down. R-072 says that two lines fit and that the focus does not change
+  the size. The three texts that said two lines fit are true now; ADR 0058 carries a dated
+  note that they were not. Looked at in captures of `--preview` from both builds, with and
+  without the focus: a one-line message sits 1.5 px higher than it did, and the button no
+  longer moves 2 px as the focus changes. Not looked at: a monitor at another scale.
 
 ## S4
 
@@ -820,4 +830,4 @@ By severity, then by what unblocks what. Each line is one task.
 10. CR-09, CR-10, CR-08, CR-20: small, any order. Done.
 11. Q2 to Q9 as the owner answers them; U1 to U6 as someone observes them. Q2 to Q9 done,
     and U4 measured; U1 to U3, U5 and U6 are left.
-12. CR-21, after the owner's choice: the window is looked at with `--preview`.
+12. CR-21, after the owner's choice: the window is looked at with `--preview`. Done.
