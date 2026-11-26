@@ -719,7 +719,11 @@ Each comes with a recommendation (the rule "Questions to the owner"). None was d
   on the wall clock alone. Recommendation: reword the row to promise what its example shows.
   **Answered 2026-11-26:** the recommendation (ADR 0090). R-025 and
   `docs/design/periodic-reminder.md` say what the guard does and give this example; no code
-  changed (`84e9307`).
+  changed (`84e9307`). The branch review of 2026-11-26 found the new sentence pinned by no
+  test: a guard that restarted on any step back left all 402 green. Since `336c1a5`
+  `R025_A_jump_back_smaller_than_the_time_gone_leaves_the_deadline_where_it_was` pins it;
+  green against the code as it is, red with the guard's limit lowered by ten minutes
+  (`Assert.False() Failure`, the jump read as a restart).
 - **Q3. R-112 against the code, twice.** It cites "(R-012, R-025)" for the two "window already
   open" lines; the periodic one is R-023. And it says a clock moved back "ends a hold without a
   line of its own, the line of that event following", but a clock jump writes no line
@@ -751,6 +755,15 @@ Each comes with a recommendation (the rule "Questions to the owner"). None was d
   `R113_A_blank_stored_message_is_named_among_the_defaults` and
   `R113_An_over_long_stored_message_is_reported_as_cut`, both red before the code, and
   `R113_A_message_that_is_only_trimmed_adds_nothing`, green before and after (`a2ffc79`).
+  The branch review of 2026-11-26 found an over-long message of which the cut leaves nothing
+  (half a character, fifty spaces and a letter) named twice, `defaults used for
+  UnlockMessage; cut UnlockMessage 52 -> 15`, the 15 being the length of the default text.
+  Since `336c1a5` it is named among the defaults only
+  (`R113_An_over_long_message_of_which_nothing_is_kept_is_named_among_the_defaults_only`,
+  red before the fix). The same review found that a stored message within the limit that
+  ends in half a character loses it with no word in the log (`Breathe` and a high surrogate
+  loads as `Breathe`): the row promises only blank and over-long, so it is as decided, and
+  whether to report it too is a question for the owner.
 - **Q6. A message of invisible characters.** `NormalizeMessage` and `IsMessageAcceptable` use
   `char.IsWhiteSpace`, so a message made only of U+200B or U+FEFF is accepted and the reminder
   shows nothing. Recommendation: leave it; it needs a deliberate paste. **Answered

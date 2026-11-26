@@ -169,3 +169,8 @@ no registry, no timer).
   this machine and listed under the review's "Rejected claims"; U5 is confirmed and entered
   as CR-22, three texts to correct and no code, which the owner then had corrected on this
   branch (`56c6352`).
+- **A branch review by a subagent**, at the owner's word, found no defect that blocks the
+  merge, one false line of the log (an over-long message of which nothing is kept, named
+  twice) and one sentence of R-025 that no test pinned; both are fixed in `336c1a5`. Its
+  third finding, a half character dropped with no word in the log from a message within the
+  limit, is put to the owner.
