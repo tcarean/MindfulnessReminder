@@ -199,6 +199,27 @@ public class DecisionLogTests
             Assert.Single(_log.Lines));
     }
 
+    /// <summary>
+    /// A number that does not fit a 32-bit integer does not parse, so it is a default used and
+    /// not a number clamped: 99999 reads as the upper bound, this one as 30 (Q4 of the review
+    /// of 2026-11-13).
+    /// </summary>
+    [Fact]
+    public void R051_A_number_too_large_for_an_integer_reads_as_the_default()
+    {
+        var store = new RegistrySettingsStore(_registry, _log);
+        store.Save(ReminderSettings.Default);
+        _log.Clear();
+        _registry.SetString(RegistrySettingsStore.KeyPath, RegistrySettingsStore.IntervalValueName, "99999999999");
+
+        var loaded = store.Load();
+
+        Assert.Equal(ReminderSettings.DefaultIntervalMinutes, loaded.IntervalMinutes);
+        Assert.Equal(
+            "Settings loaded: " + DefaultSummary + "; defaults used for PeriodicIntervalMinutes",
+            Assert.Single(_log.Lines));
+    }
+
     [Fact]
     public void R113_Loading_a_complete_registry_writes_the_summary_alone()
     {

@@ -41,8 +41,9 @@ from the review.
 ## Alternatives rejected
 
 - **Q2: making the guard catch a small jump.** The wall clock alone cannot tell a clock set
-  back 15 minutes from 15 minutes not yet waited. A monotonic clock beside it could, and was
-  set aside when the schedule was put on the wall clock (ADR 0046).
+  back 15 minutes from 15 minutes not yet waited. Telling them apart takes a count of elapsed
+  time beside it, and a count of ticks was rejected because every sleep would stretch the
+  interval (ADR 0047).
 - **Q3: leaving the jump without a line.** A hold then ends in the file with nothing after
   it, and the next reminder comes at a time no line explains.
 - **Q4: reading a number that does not fit as the nearest bound.** `99999999999` would read as
