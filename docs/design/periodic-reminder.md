@@ -62,8 +62,12 @@ See ADR 0047.
 
 Two smaller rules that are easy to break:
 
-- `HandleUnlock` restarts the schedule **before** the debounce and the already-showing
-  check. Those two decide whether a *window* appears; the schedule is not theirs to skip.
+- `HandleUnlock` restarts the schedule **before** the unlock reminder's switch, the debounce
+  and the pauses. Those decide whether a *window* appears; the schedule is not theirs to skip.
+  `HandleIdleReturn` does the same for a return from idle (`idle-reminder.md`).
+- The timer does not run for the countdown alone any more: with the periodic reminder off it
+  ticks while the idle reminder is on (`SyncTimer`), and every tick, whoever it runs for, reads
+  the last input before it looks at the deadline.
 - `TryConsumeDue` re-arms as it returns true, so a due reminder that cannot be shown (one is
   already on screen) still leaves a sane schedule instead of a deadline stuck in the past
   that fires on every subsequent tick.

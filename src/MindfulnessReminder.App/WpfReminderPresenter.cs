@@ -130,6 +130,27 @@ internal sealed class WpfReminderPresenter : IReminderPresenter
     }
 
     /// <summary>
+    /// Closes the open window, or drops the queued one, so that the next <see cref="Show"/>
+    /// queues a window of its own: the reminder of a return takes the place of one left open
+    /// (R-124). Does nothing when no window is open or queued.
+    /// </summary>
+    public void Close()
+    {
+        CancelPendingShow();
+
+        if (_window is not { } window)
+        {
+            return;
+        }
+
+        // Forgotten before it is closed, not by the Closed event: IsShowing is false when
+        // this method returns whatever the window does on its way out.
+        window.Closed -= OnWindowClosed;
+        _window = null;
+        window.Close();
+    }
+
+    /// <summary>
     /// Forgets the window once it has closed, so that the next reminder opens a new one.
     /// </summary>
     /// <param name="sender">The window that closed.</param>

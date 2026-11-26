@@ -84,3 +84,37 @@ Thing", 2023-05-02). It is therefore expected to go on covering a reminder, whic
 measured, and it is not a way to check the raise.
 
 See ADR 0087.
+
+**Closing a reminder to show another.** Since 2026-11-26 the coordinator can ask for the open
+reminder to go: `WpfReminderPresenter.Close` stops a queued show, or forgets the open window
+and then closes it, so the `Show` that follows queues a new `BreakWindow` with the new text
+behind the usual 600 ms. When and why is in `idle-reminder.md` (ADR 0093). Not yet looked at,
+since only a tray start runs it: the 600 ms with no window between the two, and where the
+focus goes meanwhile.
+
+The Settings window has a third block since the same day, between the unlock and the periodic
+one: a checkbox, the idle minutes with a hint that wraps to two lines, and a message box. The
+window sizes itself to its content, so it is taller by that block: 668 DIP where 1.5.1 had 494,
+and 697 with a one-line message of a refused Save (measured on 2026-11-26 by a throwaway
+program that opened the window of the build). That no longer fits every screen: 1366x768 at
+125% and 1920x1080 at 175% leave a work area of about 575 DIP.
+
+So the window's `MaxHeight` is the work area, set in its constructor, and its rows are in two
+parts. Everything above the buttons sits in a `ScrollViewer` (`FieldsScroller`) in the one star
+row of the outer grid; the message of a refused Save and the buttons are in rows of their own
+under it, so they never scroll away. `SizeToContent` still decides the height where it fits,
+and then the viewer shows no bar and changes nothing. With the height limited to 575 DIP the
+same program measured a bar, 122 DIP to scroll, Save and Cancel in view, and the retry box
+scrolled into view when focused, which is how a refused Save shows the box it names. The bar
+takes 18 DIP from the width, which is why the two one-line hints now wrap as the idle one does.
+`Refuse` also calls `BringIntoView` on the box it names: gaining the focus scrolls a box into
+view, but a box that has the focus already, left behind by the wheel, stayed out of it (120 DIP
+above the viewport in the same program; at its top edge after the change). The viewer has
+`PanningMode="VerticalOnly"`, so a finger drags the content; that was not tried, there being no
+touch screen. `SystemParameters.WorkArea` is the primary monitor's: on a second monitor that is
+smaller the window can still be too tall, and on a larger one beside a small primary it
+scrolls though it would fit. Not looked at: the window on a real small screen, and the bar
+under the mouse.
+
+`OnSaveClick` reads the boxes from the top of the window down, so the box a refusal names is
+the first that does not read.

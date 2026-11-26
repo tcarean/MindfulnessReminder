@@ -121,3 +121,14 @@ light. Both are terminal, in the sense that the app is either dying or exiting s
 after, so neither is worth a window.
 
 See ADR 0066 for About, its opening, the icon and the two dialogs that stay `MessageBox`.
+
+**The scroll bar is the theme's own too.** The Settings window scrolls on a screen too small
+for it (`windows.md`), and the system scroll bar is light and 17 DIP wide. The theme has an
+implicit `ScrollBar` style: an 8 DIP groove in `SurfaceBrush` with a thumb
+(`ScrollBarThumbStyle`) that lightens under the mouse and while dragged, two invisible page
+buttons (`ScrollBarPageButtonStyle`) so that a click in the groove scrolls a page, and no
+arrows. Its 10 DIP left margin is the gap to the boxes, which exists only while the bar does.
+It is written for a vertical bar: nothing in the two windows scrolls sideways, and the text
+boxes hide their bars. Each of the three templates carries its disabled trigger, though a bar
+with nothing to scroll is not drawn at all. Seen in a capture of the window limited to 575 DIP
+on 2026-11-26; not tried with the mouse.

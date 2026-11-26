@@ -480,6 +480,135 @@ public class ReminderSettingsStoreTests
         Assert.False(ReminderSettings.IsMessageAcceptable(new string('x', ReminderSettings.MaxMessageLength + 1)));
     }
 
+    // ----- The idle reminder's three settings (R-120, R-121) -----
+
+    [Fact]
+    public void R120_The_idle_reminder_ships_on_after_twenty_minutes_with_the_same_message()
+    {
+        Assert.True(ReminderSettings.Default.IdleEnabled);
+        Assert.Equal(20, ReminderSettings.DefaultIdleMinutes);
+        Assert.Equal(ReminderSettings.DefaultIdleMinutes, ReminderSettings.Default.IdleMinutes);
+        Assert.Equal(TimeSpan.FromMinutes(20), ReminderSettings.Default.IdleThreshold);
+        Assert.Equal(ReminderSettings.DefaultMessage, ReminderSettings.Default.IdleMessage);
+    }
+
+    [Theory]
+    [InlineData(0, ReminderSettings.MinIdleMinutes)]
+    [InlineData(-5, ReminderSettings.MinIdleMinutes)]
+    [InlineData(1, 1)]
+    [InlineData(20, 20)]
+    [InlineData(480, 480)]
+    [InlineData(1000, ReminderSettings.MaxIdleMinutes)]
+    public void R120_Idle_minutes_out_of_range_are_clamped_to_the_nearer_bound(int written, int kept)
+    {
+        var settings = new ReminderSettings(true, 30) { IdleMinutes = written }.Normalize();
+
+        Assert.Equal(kept, settings.IdleMinutes);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, true)]
+    [InlineData(480, true)]
+    [InlineData(481, false)]
+    public void R043_The_dialog_idle_minutes_check_matches_the_clamp(int minutes, bool inRange)
+    {
+        Assert.Equal(inRange, ReminderSettings.IsIdleMinutesInRange(minutes));
+    }
+
+    [Fact]
+    public void R041_The_idle_message_is_normalized_like_the_other_two()
+    {
+        var settings = new ReminderSettings(true, 30) { IdleMessage = "  Welcome\tback\r\n" }.Normalize();
+
+        Assert.Equal("Welcome back", settings.IdleMessage);
+        Assert.Equal(
+            ReminderSettings.DefaultMessage,
+            new ReminderSettings(true, 30) { IdleMessage = "   " }.Normalize().IdleMessage);
+    }
+
+    [Fact]
+    public void R052_The_idle_switch_minutes_and_message_survive_a_round_trip()
+    {
+        var saved = new ReminderSettings(true, 30)
+        {
+            IdleEnabled = false,
+            IdleMinutes = 45,
+            IdleMessage = "Welcome back",
+        };
+
+        Store().Save(saved);
+
+        Assert.Equal(saved, Store().Load());
+    }
+
+    [Fact]
+    public void R050_The_idle_values_are_written_as_strings_under_their_own_names()
+    {
+        Store().Save(new ReminderSettings(true, 30)
+        {
+            IdleEnabled = false,
+            IdleMinutes = 45,
+            IdleMessage = "Welcome back",
+        });
+
+        Assert.Equal("IdleReminderEnabled", RegistrySettingsStore.IdleEnabledValueName);
+        Assert.Equal("IdleMinutes", RegistrySettingsStore.IdleMinutesValueName);
+        Assert.Equal("IdleMessage", RegistrySettingsStore.IdleMessageValueName);
+        Assert.Equal(
+            "0",
+            _registry.GetString(RegistrySettingsStore.KeyPath, RegistrySettingsStore.IdleEnabledValueName));
+        Assert.Equal(
+            "45",
+            _registry.GetString(RegistrySettingsStore.KeyPath, RegistrySettingsStore.IdleMinutesValueName));
+        Assert.Equal(
+            "Welcome back",
+            _registry.GetString(RegistrySettingsStore.KeyPath, RegistrySettingsStore.IdleMessageValueName));
+    }
+
+    /// <summary>An upgrade from a build that never wrote them: on, after 20 minutes, the old text.</summary>
+    [Fact]
+    public void R051_A_registry_without_the_idle_values_lands_on_the_defaults()
+    {
+        Store().Save(new ReminderSettings(true, 30)
+        {
+            IdleEnabled = false,
+            IdleMinutes = 45,
+            IdleMessage = "a",
+        });
+
+        _registry.DeleteValue(RegistrySettingsStore.KeyPath, RegistrySettingsStore.IdleEnabledValueName);
+        _registry.DeleteValue(RegistrySettingsStore.KeyPath, RegistrySettingsStore.IdleMinutesValueName);
+        _registry.DeleteValue(RegistrySettingsStore.KeyPath, RegistrySettingsStore.IdleMessageValueName);
+
+        var loaded = Store().Load();
+
+        Assert.True(loaded.IdleEnabled);
+        Assert.Equal(ReminderSettings.DefaultIdleMinutes, loaded.IdleMinutes);
+        Assert.Equal(ReminderSettings.DefaultMessage, loaded.IdleMessage);
+    }
+
+    [Theory]
+    [InlineData("abc", ReminderSettings.DefaultIdleMinutes)]
+    [InlineData("", ReminderSettings.DefaultIdleMinutes)]
+    [InlineData("99999999999", ReminderSettings.DefaultIdleMinutes)]
+    [InlineData("0", ReminderSettings.MinIdleMinutes)]
+    [InlineData("99999", ReminderSettings.MaxIdleMinutes)]
+    public void R051_Hand_edited_idle_minutes_fall_back_or_are_clamped(string written, int read)
+    {
+        _registry.SetString(RegistrySettingsStore.KeyPath, RegistrySettingsStore.IdleMinutesValueName, written);
+
+        Assert.Equal(read, Store().Load().IdleMinutes);
+    }
+
+    [Fact]
+    public void R051_A_hand_edited_idle_switch_falls_back_to_on()
+    {
+        _registry.SetString(RegistrySettingsStore.KeyPath, RegistrySettingsStore.IdleEnabledValueName, "yes");
+
+        Assert.True(Store().Load().IdleEnabled);
+    }
+
     [Fact]
     public void R050_The_unlock_switch_is_written_as_the_same_one_and_zero_strings_as_the_others()
     {

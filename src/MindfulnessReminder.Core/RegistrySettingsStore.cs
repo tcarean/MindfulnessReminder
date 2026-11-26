@@ -23,9 +23,9 @@ namespace MindfulnessReminder.Core;
 /// Settings in HKCU, under the same key the auto-start marker already uses -- one key for
 /// everything this app remembers.
 ///
-/// All eight values are written as strings, the two numbers included, so that
+/// All eleven values are written as strings, the three numbers included, so that
 /// <see cref="IRegistryStore"/> stays the four methods it already had; a DWORD would have
-/// meant a wider interface for the sake of two values. Reading is deliberately forgiving: a
+/// meant a wider interface for the sake of three values. Reading is deliberately forgiving: a
 /// missing value is a fresh machine and a corrupt one is a hand-edited registry, and neither
 /// is a reason to fail to start. Both land on the defaults.
 /// </summary>
@@ -49,6 +49,12 @@ public sealed class RegistrySettingsStore : ISettingsStore
     public const string UnlockMessageValueName = "UnlockMessage";
 
     public const string PeriodicMessageValueName = "PeriodicMessage";
+
+    public const string IdleEnabledValueName = "IdleReminderEnabled";
+
+    public const string IdleMinutesValueName = "IdleMinutes";
+
+    public const string IdleMessageValueName = "IdleMessage";
 
     private readonly IRegistryStore _registry;
     private readonly IDecisionLog _log;
@@ -83,7 +89,7 @@ public sealed class RegistrySettingsStore : ISettingsStore
     }
 
     /// <summary>
-    /// Reads the eight values, each falling back to its default when absent or unparseable,
+    /// Reads the eleven values, each falling back to its default when absent or unparseable,
     /// normalizes the result, and writes to the log what fell back, what was clamped and which
     /// message was cut. A registry error is left for <see cref="Load"/> to catch.
     /// </summary>
@@ -105,6 +111,9 @@ public sealed class RegistrySettingsStore : ISettingsStore
             UnlockEnabled = ReadFlag(UnlockEnabledValueName, defaults.UnlockEnabled, fallbacks),
             UnlockMessage = ReadText(UnlockMessageValueName, defaults.UnlockMessage, fallbacks),
             PeriodicMessage = ReadText(PeriodicMessageValueName, defaults.PeriodicMessage, fallbacks),
+            IdleEnabled = ReadFlag(IdleEnabledValueName, defaults.IdleEnabled, fallbacks),
+            IdleMinutes = ReadNumber(IdleMinutesValueName, ReminderSettings.DefaultIdleMinutes, fallbacks),
+            IdleMessage = ReadText(IdleMessageValueName, defaults.IdleMessage, fallbacks),
             PauseWhileMicrophoneInUse =
                 ReadFlag(PauseMicrophoneValueName, defaults.PauseWhileMicrophoneInUse, fallbacks),
             PauseWhileFullScreen =
@@ -115,11 +124,13 @@ public sealed class RegistrySettingsStore : ISettingsStore
 
         var clamps = new List<string>();
         AddClamp(clamps, IntervalValueName, read.IntervalMinutes, settings.IntervalMinutes);
+        AddClamp(clamps, IdleMinutesValueName, read.IdleMinutes, settings.IdleMinutes);
         AddClamp(clamps, RetryValueName, read.RetrySeconds, settings.RetrySeconds);
 
         var cuts = new List<string>();
         AddCut(cuts, UnlockMessageValueName, read.UnlockMessage, settings.UnlockMessage);
         AddCut(cuts, PeriodicMessageValueName, read.PeriodicMessage, settings.PeriodicMessage);
+        AddCut(cuts, IdleMessageValueName, read.IdleMessage, settings.IdleMessage);
 
         _log.Write(DecisionLog.SettingsLoaded(settings, fallbacks, clamps, cuts, refused: false));
         return settings;
@@ -137,6 +148,9 @@ public sealed class RegistrySettingsStore : ISettingsStore
         WriteFlag(UnlockEnabledValueName, normalized.UnlockEnabled);
         _registry.SetString(KeyPath, UnlockMessageValueName, normalized.UnlockMessage);
         _registry.SetString(KeyPath, PeriodicMessageValueName, normalized.PeriodicMessage);
+        WriteFlag(IdleEnabledValueName, normalized.IdleEnabled);
+        WriteNumber(IdleMinutesValueName, normalized.IdleMinutes);
+        _registry.SetString(KeyPath, IdleMessageValueName, normalized.IdleMessage);
         WriteFlag(PauseMicrophoneValueName, normalized.PauseWhileMicrophoneInUse);
         WriteFlag(PauseFullScreenValueName, normalized.PauseWhileFullScreen);
         WriteNumber(RetryValueName, normalized.RetrySeconds);

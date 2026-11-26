@@ -1,7 +1,7 @@
 # 0055. Two reminders, two switches, two messages, independent of each other and of the pauses; the unlock gate sits after the schedule restart and before everything else
 
 Date: 2026-10-09
-Status: accepted 2026-10-09
+Status: accepted 2026-10-09; the already-showing raise below the unlock gate superseded by 0093
 
 ## Context
 

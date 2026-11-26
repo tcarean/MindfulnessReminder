@@ -28,7 +28,7 @@ public interface ISettingsStore
     /// Reads the saved settings. Never throws and never returns null; anything unreadable falls
     /// back to the defaults.
     /// </summary>
-    /// <returns>The settings, normalized: both numbers in range, both messages in shape.</returns>
+    /// <returns>The settings, normalized: the numbers in range, the messages in shape.</returns>
     ReminderSettings Load();
 
     /// <summary>

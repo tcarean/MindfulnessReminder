@@ -13,7 +13,7 @@
 ## Settings storage
 
 `HKCU\Software\MindfulnessReminder`, the key `StartupRegistrar` already keeps
-`AutoStartInitialized` under. Eight values:
+`AutoStartInitialized` under. Eleven values:
 
 | value | contents |
 |---|---|
@@ -25,14 +25,17 @@
 | `UnlockReminderEnabled` | `"1"` / `"0"` |
 | `UnlockMessage` | the text, as typed after normalization |
 | `PeriodicMessage` | the text, as typed after normalization |
+| `IdleReminderEnabled` | `"1"` / `"0"` |
+| `IdleMinutes` | decimal string |
+| `IdleMessage` | the text, as typed after normalization |
 
 All of them **strings, not DWORDs**, so `IRegistryStore` stays the four methods it had and
 `FakeRegistryStore` needed no change.
 
 Reading is deliberately forgiving. A missing value is a fresh machine, a corrupt one is a
 hand-edited registry, and neither is a reason to fail to start; both land on the defaults
-(both reminders **on**, 30 minutes, both pauses **on**, 20 seconds, "Ground yourself" on
-both) — and a value missing because it was written by an older build is exactly the first of
+(the three reminders **on**, 30 minutes, idle after 20 minutes, both pauses **on**, 20
+seconds, "Ground yourself" on each) — and a value missing because it was written by an older build is exactly the first of
 those. Out-of-range values are **clamped rather than rejected** — a hand-edited `0` would
 otherwise mean a reminder on every tick of the timer. A blank or over-long message is treated
 the same way: the default text, or the text cut at the limit.
@@ -41,7 +44,13 @@ The dialog is the exception: it refuses to save an out-of-range number and says 
 there is a user standing there to tell. Clamping silently is for the registry, where there
 is not.
 
-See ADR 0061.
+The idle minutes are the one number with two users: the idle reminder, and the periodic one,
+whose countdown a return from idle restarts with the idle reminder off. So their row in the
+window is enabled while either checkbox is ticked (`SyncIdleMinutesAvailability`, set in code
+as the retry gap's row is), and `Save` refuses a number that does not read under the same
+condition, and saves the default when both are off.
+
+See ADR 0061 and ADR 0092.
 
 Writing can be refused too (a policy, security software), and `RegistrySettingsStore.Save`
 throws then, as `ISettingsStore` says. The Settings window does not call it: it is given one
@@ -51,8 +60,9 @@ settings are never in force that the next start would not read back; on a write 
 (`RegistryRefusal.IsWriteRefusal`) it writes the log line, applies nothing and returns
 `false`, and the window shows its complaint and stays open with what was typed. That
 complaint, like the one about a box, goes with the next edit of any box or change of any
-checkbox (`OnAnyTextChanged`, `OnSwitchToggled`, `OnPauseToggled`). Any other
-exception is not caught and ends in the crash handler. The eight values are written one by
+checkbox (`OnAnyTextChanged`, `OnSwitchToggled`, `OnIdleMinutesUserToggled`,
+`OnPauseToggled`). Any other
+exception is not caught and ends in the crash handler. The eleven values are written one by
 one with no rollback. A refusal that comes from the key's permissions comes at the first
 value, before anything is written: `WindowsRegistryStore.SetString` opens the key for writing
 at every value. A refusal that began between two values, or one aimed at a single value, would
@@ -66,7 +76,7 @@ ended up with, the names of the values that were missing or unreadable and fell 
 number the clamp changed (`<name> <read> -> <kept>`); a key the account may not read says so in
 the same line. `Save` writes the settings it wrote. The three `Read*` helpers add a value's name
 to the list of fallbacks as they fall back; the clamps are found by comparing the two numbers
-before and after `Normalize`. The two messages are named in the same line: `ReadText` adds to
+before and after `Normalize`. The three messages are named in the same line: `ReadText` adds to
 the fallbacks a stored text that `ReminderSettings.IsMessageEmpty` calls empty, which
 `NormalizeMessage` then turns into the default, and `AddCut` reports one whose trimmed length
 is above the limit (`cut <name> <length read> -> <length kept>`, after the clamps), unless

@@ -1,7 +1,7 @@
 # 0046. One timer, ticking every second, drives a deadline; no timer is ever armed for the interval
 
 Date: 2026-10-09
-Status: accepted 2026-10-09
+Status: accepted 2026-10-09; the timer running only while the schedule counts down superseded by 0092
 
 ## Context
 

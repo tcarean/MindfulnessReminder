@@ -15,6 +15,11 @@
 
 ## Two reminders, two switches, two messages
 
+A third reminder, on the return from idle, was added on 2026-11-26 with a switch
+(`IdleEnabled`), a number of minutes (`IdleMinutes`) and a message (`IdleMessage`) of its own;
+`idle-reminder.md` describes it, and what follows holds for it as for the other two unless it
+says otherwise.
+
 Added in 1.4.0. The unlock reminder got its own switch, and each reminder got its own
 message. `UnlockEnabled`, `UnlockMessage` and `PeriodicMessage` on `ReminderSettings`, all
 init-only, all with the old behaviour as their default.
@@ -27,26 +32,29 @@ allowed to read the other.
 **The unlock gate sits AFTER the schedule restart and BEFORE everything else** in
 `HandleUnlock`. The restart belongs to the periodic reminder -- with the unlock reminder off,
 a lock of three hours is still followed by a whole interval, not by a deadline set before the
-lock. Everything below the gate is the unlock reminder acting: the already-showing raise,
-the debounce, the activity read and the window. With the switch off none of it runs, and in
-particular the registry is not walked to decide whether a reminder that is not going to
+lock. Everything below the gate is the unlock reminder acting, in `ShowReturnReminder`, which
+the return from idle shares: the debounce, the activity read, and the window, shown in place of
+a reminder left open (`idle-reminder.md`, ADR 0093). With the switch off none of it runs, and
+in particular the registry is not walked to decide whether a reminder that is not going to
 appear would have been held back.
 
 See ADR 0055 for this paragraph and the two above it.
 
 Every way out of `HandleUnlock` leaves a line in the decision log, after the `Workstation
-unlocked` line itself: skipped because the switch is off, raised because a window is open,
-skipped within the debounce (with how long ago the last one was shown), skipped for a pause
-(with the reason), or shown (with the message). So an unlock that showed nothing can be
-explained from the file (ADR 0073).
+unlocked` line itself: skipped because the switch is off, raised because a window is open
+within the debounce, skipped within the debounce (with how long ago the last one was shown),
+skipped for a pause (with the reason), shown (with the message), or shown in place of the open
+one. So an unlock that showed nothing can be explained from the file (ADR 0073). A return from
+idle writes `Back from idle after <N> min` and then the same lines, as `Idle reminder ...`.
 
 **The coordinator picks the text, the presenter draws it.** `IReminderPresenter.Show` takes
 the message, because the coordinator is the one thing that knows which reminder this is.
 `BringToFront` takes nothing: a window already open -- or already in its 600 ms queue --
 keeps the text it opened with rather than having it swapped under the user's eyes when the
-other reminder falls due over it.
+periodic reminder falls due over it. A return does not swap the text either: after the
+debounce it closes the open window and shows its own (`Close`, then `Show`).
 
-See ADR 0056.
+See ADR 0056 and ADR 0093.
 
 **Messages are normalized like numbers are clamped.** `NormalizeMessage` turns line breaks
 and tabs into spaces, trims, reads nothing at all as `DefaultMessage`, and cuts at

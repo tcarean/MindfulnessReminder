@@ -15,6 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -137,7 +138,8 @@ public partial class App : WpfApplication
             new DispatcherPeriodicTimer(Dispatcher, ReminderCoordinator.DefaultTickInterval),
             _settingsStore.Load(),
             new WindowsActivityMonitor(),
-            log: _log);
+            log: _log,
+            input: new WindowsLastInputSource());
         _coordinator.CountdownChanged += (_, _) => UpdateTooltip();
         _coordinator.Start();
 
@@ -232,9 +234,19 @@ public partial class App : WpfApplication
 
         if (duration <= TimeSpan.Zero)
         {
+            // The last input is here so that the idle reminder's one Windows call can be
+            // looked at without a tray start: started from a terminal it reads the seconds
+            // since the Enter that started it (R-080). A call that failed is said to have
+            // failed: the seconds of such a reading are those since Windows started.
+            var lastInput = new WindowsLastInputSource().Read();
+
             Report(
                 monitor.Describe()
-                + "\nWith the current settings: "
+                + "Last keyboard or mouse input: "
+                + (lastInput.HasInput
+                    ? ((long)lastInput.Idle.TotalSeconds).ToString(CultureInfo.InvariantCulture) + " s ago"
+                    : "not known")
+                + "\n\nWith the current settings: "
                 + SuppressionPolicy.Evaluate(settings, monitor.Read()));
 
             return;

@@ -2,9 +2,10 @@
 
 A small break reminder for Windows. It sits in the notification area and, every time you
 unlock the computer, shows a window that says **Ground yourself** on top of everything else.
+It does the same when you come back after 20 minutes away from the keyboard and the mouse.
 While you work, it reminds you again every 30 minutes. If you are on a call or in a
-full-screen app, it does not interrupt you. In **Settings...** you can turn either
-reminder off, give each one its own message, and change the interval.
+full-screen app, it does not interrupt you. In **Settings...** you can turn each
+reminder off, give each one its own message, and change the two numbers of minutes.
 
 ## Download
 
@@ -65,18 +66,22 @@ folder, start it once by hand.
   The file and the older `log.1.txt` kept beside it never take much more than half a
   megabyte, and the log never leaves your computer.
 
-## Two reminders, two messages
+## Three reminders, three messages
 
-**Remind me when I unlock the computer** and **Remind me while I work** are separate
-switches in **Settings...**, both on by default. Under each one is the **Message** that
-reminder shows. Both start as *Ground yourself* and can be up to 50 characters long. A message
-is greyed out while its reminder is off, and you cannot save an empty message for a reminder
-that is on.
+**Remind me when I unlock the computer**, **Remind me when I come back from idle** and
+**Remind me while I work** are separate switches in **Settings...**, all on by default. Under
+each one is the **Message** that reminder shows. All three start as *Ground yourself* and can
+be up to 50 characters long. A message is greyed out while its reminder is off, and you cannot
+save an empty message for a reminder that is on.
 
-The two switches do not affect each other. With the unlock reminder off, unlocking still
-restarts the countdown, so the next periodic reminder comes a full interval after you get
-back. With the periodic reminder off, you still get the unlock reminder. The pause switches
-described below apply to both.
+The switches do not affect each other. With the unlock reminder off, unlocking still restarts
+the countdown, so the next periodic reminder comes a full interval after you get back. The
+same holds for coming back from idle with that reminder off. With the periodic reminder off,
+you still get the other two. The pause switches described below apply to all three.
+
+Only one reminder is on screen at a time. If one is still open when you unlock or come back
+from idle, it is closed and the reminder for your return is shown instead. If the first thing
+you do when you come back is close the open one, no other follows it.
 
 A long message is drawn smaller instead of making the window bigger, so the reminder always
 has the same size and position. To see how a message will look before you save it:
@@ -87,6 +92,25 @@ artifacts\X.Y.Z\MindfulnessReminder.exe --preview "Take a slow breath"
 
 This shows the window once and exits. It does not touch the copy in the tray or your
 settings.
+
+## Coming back from idle
+
+If you walk away without locking the computer, the unlock reminder never appears. The idle
+reminder covers that case. When you have not touched the keyboard or the mouse for 20 minutes
+and then use one of them again, the reminder appears within a second or two.
+
+The number of minutes is in **Settings...**, under **Remind me when I come back from idle**,
+and can be anything from 1 to 480. Coming back also restarts the countdown of the periodic
+reminder, so you are not reminded twice in a row. That part works with the idle reminder
+switched off as well, which is why the number stays available while the periodic reminder is
+on.
+
+Time while the computer is locked does not count as idle. Unlocking has its own reminder, and
+you never get both for the same return.
+
+A call or a full-screen app counts as you being there, even when you touch nothing: after a
+film or a long meeting, the idle reminder does not appear. This follows the two pause switches
+described below. If you switch one of them off, that activity no longer counts.
 
 ## Periodic reminders
 
@@ -113,8 +137,8 @@ it on top of what you are doing:
 A periodic reminder that is held back waits. The app looks again every 20 seconds, for as
 long as it takes, and shows the reminder at the first look after the call or the full screen
 ends. **Check again every N seconds** sets that gap, from 5 to 300; it is shared by both
-switches and can be changed while either one is on. An unlock reminder that is held back is
-skipped, not postponed.
+switches and can be changed while either one is on. An unlock reminder or an idle reminder
+that is held back is skipped, not postponed.
 
 While the periodic reminder is on, the tray tooltip shows when this is happening: within about
 ten seconds of joining a call it reads
