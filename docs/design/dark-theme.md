@@ -49,9 +49,15 @@ Rules that are easy to break:
   stock template, and replacing the template throws it away silently — no test fails. The
   interval panel reading as unavailable while the periodic reminder is switched off is a
   requirement, not decoration.
-- **`TextBlock`'s implicit style has no `Foreground` setter, only a trigger.** A setter would
-  beat the inherited value on the `TextBlock` a `ContentPresenter` generates for a `CheckBox`
-  caption, so a disabled checkbox would keep bright text beside a greyed box. The hints are
+- **`TextBlock`'s implicit style has no `Foreground` setter, only a trigger.** It needs none:
+  a label inherits the window's colour, and the trigger greys a disabled one. The style does
+  not reach the caption of a `CheckBox`: from a window's resources an implicit `TextBlock`
+  style stops at a template, so the `TextBlock` a `ContentPresenter` generates for the
+  caption has no style, and it greys by inheriting the `Foreground` the `CheckBox`
+  template's trigger sets. Merged into `Application.Resources`, which ADR 0064
+  forbids, the style would reach the caption, and a setter would then beat the inherited
+  grey, leaving bright text beside a greyed box (measured in all three arrangements, CR-22
+  of the review of 2026-11-13). The hints are
   the exception, and they carry their colour and their trigger together in `HintTextStyle`,
   because within one style a trigger outranks a setter.
 - **`Window.Background` and `Window.Foreground` use `DynamicResource`.** Attributes on the
