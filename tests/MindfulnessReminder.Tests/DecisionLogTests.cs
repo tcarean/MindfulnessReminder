@@ -220,6 +220,80 @@ public class DecisionLogTests
             Assert.Single(_log.Lines));
     }
 
+    /// <summary>
+    /// A stored message with nothing to say fell back to its default as much as a missing one
+    /// did, and is named with it, in the order the values are read (Q5 of the review of
+    /// 2026-11-13). Half a character alone is nothing to say either (R-041).
+    /// </summary>
+    [Fact]
+    public void R113_A_blank_stored_message_is_named_among_the_defaults()
+    {
+        var store = new RegistrySettingsStore(_registry, _log);
+        store.Save(ReminderSettings.Default);
+        _log.Clear();
+        _registry.SetString(RegistrySettingsStore.KeyPath, RegistrySettingsStore.UnlockMessageValueName, " \t ");
+        _registry.SetString(RegistrySettingsStore.KeyPath, RegistrySettingsStore.PeriodicMessageValueName, "\uD83D");
+        _registry.DeleteValue(RegistrySettingsStore.KeyPath, RegistrySettingsStore.PauseFullScreenValueName);
+
+        store.Load();
+
+        Assert.Equal(
+            "Settings loaded: " + DefaultSummary
+            + "; defaults used for UnlockMessage, PeriodicMessage, PauseWhileFullScreen",
+            Assert.Single(_log.Lines));
+    }
+
+    /// <summary>
+    /// A cut is reported like a clamp, after the clamps: the length read, counted after the
+    /// trimming, and the length kept, which is below the limit when the cut fell inside a
+    /// character of two units.
+    /// </summary>
+    [Fact]
+    public void R113_An_over_long_stored_message_is_reported_as_cut()
+    {
+        var store = new RegistrySettingsStore(_registry, _log);
+        store.Save(ReminderSettings.Default);
+        _log.Clear();
+        _registry.SetString(RegistrySettingsStore.KeyPath, RegistrySettingsStore.IntervalValueName, "0");
+        _registry.SetString(
+            RegistrySettingsStore.KeyPath,
+            RegistrySettingsStore.UnlockMessageValueName,
+            "  " + new string('x', 70) + " ");
+        _registry.SetString(
+            RegistrySettingsStore.KeyPath,
+            RegistrySettingsStore.PeriodicMessageValueName,
+            new string('y', 49) + "\U0001F600" + new string('z', 9));
+
+        store.Load();
+
+        Assert.Equal(
+            "Settings loaded: periodic on every 1 min, unlock on, pause for mic on, pause for full screen on, "
+            + "retry 20 s, messages \"" + new string('x', 50) + "\" / \"" + new string('y', 49) + "\""
+            + "; clamped PeriodicIntervalMinutes 0 -> 1"
+            + "; cut UnlockMessage 70 -> 50; cut PeriodicMessage 60 -> 49",
+            Assert.Single(_log.Lines));
+    }
+
+    /// <summary>
+    /// Trimming and folding a tab are not worth a word in the log, and a message stored as the
+    /// default text, however spaced, did not fall back to it.
+    /// </summary>
+    [Fact]
+    public void R113_A_message_that_is_only_trimmed_adds_nothing()
+    {
+        var store = new RegistrySettingsStore(_registry, _log);
+        store.Save(ReminderSettings.Default);
+        _log.Clear();
+        _registry.SetString(RegistrySettingsStore.KeyPath, RegistrySettingsStore.UnlockMessageValueName, "  Breathe  ");
+        _registry.SetString(RegistrySettingsStore.KeyPath, RegistrySettingsStore.PeriodicMessageValueName, " Ground\tyourself\r\n");
+
+        store.Load();
+
+        Assert.Equal(
+            "Settings loaded: " + DefaultSummary.Replace("\"Ground yourself\" /", "\"Breathe\" /"),
+            Assert.Single(_log.Lines));
+    }
+
     [Fact]
     public void R113_Loading_a_complete_registry_writes_the_summary_alone()
     {

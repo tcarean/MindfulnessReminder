@@ -11,6 +11,9 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 - The decision log says when the clock was moved back and the countdown started over:
   `Clock moved back: countdown restarted`. Until now the next reminder came at a time nothing
   in the file explained (R-112; ADR 0090).
+- The `Settings loaded` line of the decision log names a stored message that was blank, under
+  `defaults used for`, and one that was too long, as `cut <name> <length read> -> <length
+  kept>`. Both used to be replaced or cut with no trace (R-051, R-113; ADR 0090).
 
 ### Fixed
 

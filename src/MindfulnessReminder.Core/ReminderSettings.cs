@@ -172,10 +172,39 @@ public sealed record ReminderSettings(bool PeriodicEnabled, int IntervalMinutes)
     /// what lets <see cref="Normalize"/> avoid copying the record for nothing.
     /// </returns>
     public static string NormalizeMessage(string? message)
+        => TryNormalizeMessage(message, out var text) ? text : DefaultMessage;
+
+    /// <summary>
+    /// Whether a message has nothing to say, so that <see cref="NormalizeMessage"/> reads it as
+    /// the default text: it is missing, or nothing but white space, or nothing but that and
+    /// first halves of characters at its end. A message that says the default text itself is
+    /// not empty. The settings store asks, to name in the log a stored message that fell back
+    /// (R-113).
+    /// </summary>
+    /// <param name="message">The text as written; <c>null</c> is empty.</param>
+    /// <returns><c>true</c> when the default text stands in for <paramref name="message"/>.</returns>
+    public static bool IsMessageEmpty(string? message) => !TryNormalizeMessage(message, out _);
+
+    /// <summary>
+    /// The rule of <see cref="NormalizeMessage"/>, which also tells a message with nothing to
+    /// say from one that says the default text.
+    /// </summary>
+    /// <param name="message">The text as written; <c>null</c> has nothing to say.</param>
+    /// <param name="normalized">
+    /// What the rule makes of the text, the SAME instance when nothing needed doing; the empty
+    /// string when the method returns <c>false</c>.
+    /// </param>
+    /// <returns>
+    /// <c>false</c> when nothing is left of <paramref name="message"/> and the default text
+    /// stands in for it.
+    /// </returns>
+    private static bool TryNormalizeMessage(string? message, out string normalized)
     {
+        normalized = string.Empty;
+
         if (message is null)
         {
-            return DefaultMessage;
+            return false;
         }
 
         var text = message;
@@ -189,7 +218,7 @@ public sealed record ReminderSettings(bool PeriodicEnabled, int IntervalMinutes)
 
         if (trimmed.IsEmpty)
         {
-            return DefaultMessage;
+            return false;
         }
 
         if (trimmed.Length > MaxMessageLength)
@@ -210,13 +239,14 @@ public sealed record ReminderSettings(bool PeriodicEnabled, int IntervalMinutes)
 
             if (trimmed.IsEmpty)
             {
-                return DefaultMessage;
+                return false;
             }
         }
 
-        return trimmed.Length == message.Length && ReferenceEquals(text, message)
+        normalized = trimmed.Length == message.Length && ReferenceEquals(text, message)
             ? message
             : trimmed.ToString();
+        return true;
     }
 
     /// <summary>Checks an interval typed in the dialog against the bounds.</summary>

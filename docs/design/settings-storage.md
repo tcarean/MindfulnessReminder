@@ -64,5 +64,9 @@ ended up with, the names of the values that were missing or unreadable and fell 
 number the clamp changed (`<name> <read> -> <kept>`); a key the account may not read says so in
 the same line. `Save` writes the settings it wrote. The three `Read*` helpers add a value's name
 to the list of fallbacks as they fall back; the clamps are found by comparing the two numbers
-before and after `Normalize`. `StartupRegistrar`, which shares the key, writes a line when it
+before and after `Normalize`. The two messages are named in the same line: `ReadText` adds to
+the fallbacks a stored text that `ReminderSettings.IsMessageEmpty` calls empty, which
+`NormalizeMessage` then turns into the default, and `AddCut` reports one whose trimmed length
+is above the limit (`cut <name> <length read> -> <length kept>`, after the clamps); trimming
+alone is not reported (ADR 0090). `StartupRegistrar`, which shares the key, writes a line when it
 registers the Run entry, when it repairs its path, and when the registry refuses (ADR 0073).
