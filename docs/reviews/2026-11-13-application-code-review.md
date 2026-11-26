@@ -32,7 +32,7 @@ fixes land.
 | CR-02 | S2 | After the clock moves back, every unlock reminder is skipped until the clock catches up | fixed in `c17fc03` |
 | CR-03 | S3 | After the clock moves back, the tooltip stops following a call or full screen | fixed in `c17fc03` |
 | CR-04 | S3 | The process is system-DPI-aware, not PerMonitorV2 as the code and ADR 0041 say | fixed in `1613376` and `a9ae321` |
-| CR-05 | S3 | A sign-out or restart that is cancelled still ends the tray copy, with no trace | open: to be observed first |
+| CR-05 | S3 | A sign-out or restart that is cancelled still ends the tray copy, with no trace | open: the application's half shown, the owner's observation and decision left |
 | CR-06 | S3 | Assigning `Topmost = true` again does nothing, so an open reminder is raised by `Activate()` alone | fixed in `0abb279` |
 | CR-07 | S3 | A message cut at 50 can end in half a surrogate pair, and log lines carrying it are lost | fixed in `3eb5736` |
 | CR-08 | S3 | The text boxes of Settings open a light context menu in the dark window | fixed in `d1d909d` |
@@ -55,9 +55,10 @@ A status of `fixed in` names the commit of the fix, on `main` once its branch is
 entry below says what was done and what is left for the owner to look at. An entry not marked
 is open, and a fix session takes the first open one in "Suggested order".
 
-**One entry is open, and it is not a fix session's.** CR-05 waits for the owner to observe it
-in their own copy, and nothing in it is started before that, the log line its direction
-mentions included. On 2026-11-26 the owner answered Q2 to Q9, each with its recommendation
+**One entry is open, and it is not a fix session's yet.** CR-05 waits for the owner to
+observe it in their own copy and to decide what the application should do; a simulation on
+2026-11-26 showed the application's half of it, and nothing of the fix is started before the
+decision, the log line its direction mentions included. On 2026-11-26 the owner answered Q2 to Q9, each with its recommendation
 (ADR 0090; what was done is under each question), and had three claims measured: U4 is
 confirmed and entered as CR-21, and U5 is confirmed and entered as CR-22, both fixed the same
 day at the owner's word; U3 is disproved on this machine and listed under "Rejected claims".
@@ -242,6 +243,20 @@ No tray start was made from the worktree: it would repair the auto-start entry t
   messages on a window of the application's own instead of leaving them to `Application`. A
   line in the decision log on every exit (`OnExit`) is cheap, would have settled this from the
   file, and is worth its own requirement row whatever is decided.
+- Simulated on 2026-11-26, at the owner's word, without ending any session. A script started
+  the worktree build with `--preview` (the same `Application`, `ShutdownMode` and absence of
+  a `SessionEnding` handler as the tray copy), waited for the reminder to be on screen and
+  two seconds more, sent `WM_QUERYENDSESSION` to each top-level window of that process, as
+  Windows does when a sign-out is asked for, and sent nothing else: no `WM_ENDSESSION`. In
+  two runs the windows answered 1 (one input-method window, `MSCTFIME UI`, answered 0) and
+  the process was seen gone within 409 ms and 528 ms of the first query, exit code 0, the
+  last two windows no longer existing when their turn came. A control with nothing sent was
+  still running eight seconds after its window appeared. So the application ends itself at the question, before Windows says
+  whether the session ends. Not shown by this: that Windows puts the question to the tray
+  copy when another program then blocks the sign-out and the user cancels, which is the
+  owner's observation still, and the observation of 2026-11-05 above still goes the other
+  way. The tray copy itself was not used: a tray start of the worktree build would repair
+  the auto-start entry (R-006).
 - Status: open. Passed over on 2026-11-13, when the owner had the first five bugs fixed and
   CR-06 was taken in its place: the scenario has to be observed in the owner's copy before
   anything is decided, and the Restart it needs may close other programs. Passed over again
@@ -249,7 +264,9 @@ No tray start was made from the worktree: it would repair the auto-start entry t
   and a third time when the five after those were fixed (CR-12 to CR-16). Passed over a fourth
   time on 2026-11-14, when the owner asked for the next five and the four others still open
   were fixed (CR-17 to CR-20). It is the only finding left open, and it waits for the owner's
-  observation, not for a session.
+  observation, not for a session. Since 2026-11-26 the application's half is shown by the
+  simulation above; what is left is the owner's observation of the whole sequence and the
+  decision the direction names, after which the fix is a task of its own.
 
 ### CR-06. Assigning `Topmost = true` again does nothing, so an open reminder is raised by `Activate()` alone
 
