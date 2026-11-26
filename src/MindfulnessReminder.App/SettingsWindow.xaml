@@ -68,12 +68,15 @@
             (668 DIP on 2026-11-26). The message of a refused Save and the two buttons are
             outside the scrolling part, so they stay in view. Where the window fits, no
             bar is drawn and nothing moves. The bar is the dark one of the theme, and its
-            left margin is the gap to the boxes, there only while the bar is.
+            left margin is the gap to the boxes, there only while the bar is. PanningMode
+            lets a finger drag the content: the screens this is for are often touch screens,
+            and the bar is thin.
         -->
         <ScrollViewer Grid.Row="0"
                       x:Name="FieldsScroller"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
+                      PanningMode="VerticalOnly"
                       Focusable="False">
             <Grid>
                 <Grid.RowDefinitions>

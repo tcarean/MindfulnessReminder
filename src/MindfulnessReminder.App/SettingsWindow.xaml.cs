@@ -355,12 +355,18 @@ public partial class SettingsWindow : Window
 
     /// <summary>Says what is wrong and puts the cursor where it can be fixed.</summary>
     /// <param name="message">What is wrong, as the window shows it.</param>
-    /// <param name="box">The box at fault; it gets the focus, with its text selected.</param>
+    /// <param name="box">
+    /// The box at fault; it gets the focus, with its text selected, and is scrolled into view.
+    /// </param>
     private void Refuse(string message, TextBox box)
     {
         ShowError(message);
         box.Focus();
         box.SelectAll();
+
+        // Gaining the focus scrolls a box into view, but the box at fault may have it already,
+        // left behind by the wheel on a screen where the window scrolls (R-043).
+        box.BringIntoView();
     }
 
     /// <summary>

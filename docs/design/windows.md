@@ -107,8 +107,13 @@ and then the viewer shows no bar and changes nothing. With the height limited to
 same program measured a bar, 122 DIP to scroll, Save and Cancel in view, and the retry box
 scrolled into view when focused, which is how a refused Save shows the box it names. The bar
 takes 18 DIP from the width, which is why the two one-line hints now wrap as the idle one does.
-`SystemParameters.WorkArea` is the primary monitor's: on a second monitor that is smaller the
-window can still be too tall. Not looked at: the window on a real small screen, and the bar
+`Refuse` also calls `BringIntoView` on the box it names: gaining the focus scrolls a box into
+view, but a box that has the focus already, left behind by the wheel, stayed out of it (120 DIP
+above the viewport in the same program; at its top edge after the change). The viewer has
+`PanningMode="VerticalOnly"`, so a finger drags the content; that was not tried, there being no
+touch screen. `SystemParameters.WorkArea` is the primary monitor's: on a second monitor that is
+smaller the window can still be too tall, and on a larger one beside a small primary it
+scrolls though it would fit. Not looked at: the window on a real small screen, and the bar
 under the mouse.
 
 `OnSaveClick` reads the boxes from the top of the window down, so the box a refusal names is

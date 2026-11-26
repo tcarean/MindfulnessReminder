@@ -213,3 +213,11 @@ recorded here and not in `docs/reviews/`, which is for reviews of code already o
 
 Still not looked at, a tray start being needed: everything the list above this section names,
 the scroll bar under the mouse, and the Settings window on a screen it does not fit.
+
+A second review, of the fixes alone (`bed6758..fdeeab4`), found nothing important and four
+minor points. Two were fixed: a refused Save now scrolls the box it names into view when that
+box had the focus already (reproduced and measured in the throwaway program), and the
+scrolling part of Settings can be dragged by touch (`PanningMode`, not tried on a touch
+screen). Two were left, at the owner's word: the height limit comes from the primary monitor
+whichever monitor the window opens on, and a run of failed reads of the last input longer than
+the idle minutes, while the user works, would end in a false return.
