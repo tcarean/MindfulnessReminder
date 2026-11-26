@@ -71,9 +71,13 @@ to three lines at 30 px, one more than fits above the Close button; a `Viewbox` 
 default included, drawn exactly as before. Growing the window instead would have meant
 placing it after layout rather than in `OnSourceInitialized`. The `TextBlock` inside the
 `Viewbox` has an explicit `Width`; without it a `Viewbox` measures its child with unlimited
-space and nothing wraps.
+space and nothing wraps. The row the `Viewbox` sits in is what the window leaves after the
+dot, the button and the margins: 82 px, where two lines need 79.6, so two lines are at full
+size. The `Close` button's border is always 2 thick and only its colour follows the focus;
+a border that came and went with the focus changed the button's height, the row's with it,
+and so the size of a scaled message.
 
-See ADR 0058.
+See ADR 0058 and ADR 0091.
 
 `--preview "some text"` shows a message without saving it, through the same normalization
 the saved one gets. It is the way to see what a candidate message looks like at the cap.

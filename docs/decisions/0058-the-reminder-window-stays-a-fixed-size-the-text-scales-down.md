@@ -19,7 +19,8 @@ characters can wrap to three lines at 30 px, one more than fits above the Close 
 says otherwise: fifty characters are "two lines at the reminder window's 30 px type", and "a
 longer message would run into the button rather than grow the window". The code does what
 `CLAUDE.md` and the `BreakWindow.xaml` comment say: a message that needs a third line is scaled
-down. The same diff also moved the text. Before 1.4.0 it sat 22 px under the dot, in a row
+down. (Corrected 2026-11-26: measured, a message of two lines was scaled down too, to 0.89 of
+its size, until ADR 0091 made two lines fit.) The same diff also moved the text. Before 1.4.0 it sat 22 px under the dot, in a row
 sized to it, with the Close button at the bottom of the rest; now the `Viewbox` is centred in
 the row between the dot and the button. The sources' "drawn exactly as before" therefore holds
 for a shorter message's size, which the `Viewbox` leaves alone; its place follows the centring.

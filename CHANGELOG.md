@@ -24,6 +24,9 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 
 ### Fixed
 
+- A reminder message that wraps to two lines is now drawn at full size. It used to be drawn
+  about a tenth smaller than a one-line message, and it changed size when the reminder lost
+  or regained the focus (R-072; ADR 0091).
 - In Settings, the message about a refused Save now goes away when a checkbox is ticked or
   unticked, as it did when a box was edited. Unticking the reminder whose box was refused used
   to leave the message on screen until the next Save (R-043; ADR 0090).

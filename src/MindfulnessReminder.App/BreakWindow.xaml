@@ -41,8 +41,16 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
+                        <!--
+                            The border is always 2 thick and only its colour changes with
+                            the focus. A border that appeared with the focus made the button
+                            4 taller, took that from the row of the message, and the message
+                            changed size as the focus came and went (CR-21).
+                        -->
                         <Border x:Name="Chrome"
                                 Background="#2A7A6E"
+                                BorderBrush="Transparent"
+                                BorderThickness="2"
                                 CornerRadius="22"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center"
@@ -57,7 +65,6 @@
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
                                 <Setter TargetName="Chrome" Property="BorderBrush" Value="#8FD6C6" />
-                                <Setter TargetName="Chrome" Property="BorderThickness" Value="2" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -98,9 +105,13 @@
                 a long one shrinks to fit instead of running into the Close button. The
                 explicit Width on the TextBlock is what makes it wrap inside the Viewbox at
                 all; a Viewbox measures its child with unlimited space otherwise.
+
+                The margins leave the row 82 high for the text, and two lines need 79.6, so
+                two lines are drawn at full size (R-072). The margins were 22 and 14, which
+                left 71, and two lines were drawn at 0.89 of their size.
             -->
             <Viewbox Grid.Row="1"
-                     Margin="0,22,0,14"
+                     Margin="0,15,0,10"
                      Stretch="Uniform"
                      StretchDirection="DownOnly"
                      HorizontalAlignment="Center"
