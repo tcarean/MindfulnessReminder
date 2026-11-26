@@ -350,8 +350,9 @@ public sealed class ReminderCoordinator : IDisposable
     /// What a tick does. Once the deadline has passed, the periodic reminder is shown, or the
     /// one already open is raised; if what the user is in the middle of holds it back, it is
     /// postponed by the retry gap instead. On any other tick, <see cref="Suppression"/> is
-    /// refreshed when the last reading is older than the refresh interval. Either way
-    /// <see cref="CountdownChanged"/> is raised.
+    /// refreshed when the last reading is older than the refresh interval, and a tick that
+    /// finds the clock moved back, the countdown started over by it, writes that to the log.
+    /// Either way <see cref="CountdownChanged"/> is raised.
     /// </summary>
     internal void HandleTick()
     {
@@ -411,10 +412,13 @@ public sealed class ReminderCoordinator : IDisposable
         else
         {
             // A clock moved back restarted the countdown inside TryConsumeDue (R-025): the
-            // postponement that was running is over, so the hold the log tracks is too.
+            // postponement that was running is over, so the hold the log tracks is too. The
+            // restart gets a line of its own: the next reminder comes a whole interval after
+            // this tick, and nothing else in the log would say why (R-112).
             if (_schedule.JumpRestartedCountdown)
             {
                 ClearHold();
+                _log.Write(DecisionLog.ClockMovedBack());
             }
 
             RefreshSuppression(now);

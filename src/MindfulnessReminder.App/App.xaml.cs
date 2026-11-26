@@ -150,9 +150,12 @@ public partial class App : WpfApplication
 
         if (ApplicationRestart.IsRestart(e.Args))
         {
+            // Windows restarts a registered copy after a hang or an installer too, not only
+            // after a crash, so the balloon says who restarted it and names the log only as
+            // the place an error would be (R-102).
             _tray.ShowBalloon(
                 VersionInfo.Name,
-                "Restarted after an error. The details are in the Windows Application log.");
+                "Restarted by Windows. If an error caused it, the details are in the Windows Application log.");
         }
     }
 

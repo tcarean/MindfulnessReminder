@@ -42,6 +42,15 @@ has a different number on different Windows 10 builds.
 
 ## Alternatives rejected
 
+(Corrected 2026-11-26: the reason rule 2 quotes, that a setter "would beat the inherited value
+on the `TextBlock` a `ContentPresenter` generates for a `CheckBox` caption", does not hold for
+this application. Measured, the implicit `TextBlock` style does not reach that caption from a
+window's resources, where ADR 0064 keeps the theme: the caption has no style and greys by
+inheriting from its `CheckBox`, so a setter would change nothing for it. The reason holds
+only for a theme merged into `Application.Resources`, and so does the second alternative
+below. The rule stands: the style needs no setter. CR-22 of the review of 2026-11-13 has the
+figures.)
+
 - **The stock templates.** Painted for a light window, and unreadable on this one.
 - **A `Foreground` setter in the implicit `TextBlock` style.** A disabled checkbox would keep
   bright text beside a greyed box.

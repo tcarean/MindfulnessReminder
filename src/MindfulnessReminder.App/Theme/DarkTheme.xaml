@@ -65,11 +65,17 @@
     <SolidColorBrush x:Key="ErrorBrush" Color="#F2B8B5" />
 
     <!--
-        No Foreground SETTER here, on purpose. A setter would beat the inherited value on the
-        TextBlock a ContentPresenter generates for a CheckBox caption, so a disabled checkbox
-        would keep bright text while its box greyed out. Leaving the colour to inheritance
-        and greying through a trigger keeps the two in step, and the trigger works precisely
+        No Foreground SETTER here, and none is needed: a label takes its colour from the
+        window by inheritance, and the trigger greys it when it is disabled, which works
         because nothing local stands in its way.
+
+        This style does not reach the caption of a CheckBox. From a window's resources an
+        implicit TextBlock style stops at a template, so the TextBlock a ContentPresenter
+        generates for the caption has no style, and it greys by inheriting the Foreground
+        that the CheckBox template's own trigger sets (measured, CR-22). Merged into
+        Application.Resources, which ADR 0064 rules out, the style would reach the caption,
+        and a setter here would then beat that inherited grey: a disabled checkbox would
+        keep bright text while its box greyed out.
     -->
     <Style TargetType="TextBlock">
         <Style.Triggers>

@@ -57,7 +57,8 @@ such a character, and it is dropped, and the look repeated, since a hand-written
 can have another half before it (ADR 0088). It is asked whatever the length because the
 version that cut through a pair could save the result, 50 units that no cut touches again.
 Only the end is guarded: a stored message with half a pair in its middle is passed on as it
-is. The registry goes through it silently; the dialog refuses a blank
+is. The registry goes through it without telling the user, a blank or over-long stored message
+being named only in the log (`docs/design/settings-storage.md`); the dialog refuses a blank
 message with `IsMessageAcceptable` instead, but only for a reminder that is switched on --
 the same rule the numbers follow, for the same reason. The `TextBox` `MaxLength` reads the
 constant through `x:Static`, so the box and the clamp cannot drift apart.
@@ -70,9 +71,13 @@ to three lines at 30 px, one more than fits above the Close button; a `Viewbox` 
 default included, drawn exactly as before. Growing the window instead would have meant
 placing it after layout rather than in `OnSourceInitialized`. The `TextBlock` inside the
 `Viewbox` has an explicit `Width`; without it a `Viewbox` measures its child with unlimited
-space and nothing wraps.
+space and nothing wraps. The row the `Viewbox` sits in is what the window leaves after the
+dot, the button and the margins: 82 px, where two lines need 79.6, so two lines are at full
+size. The `Close` button's border is always 2 thick and only its colour follows the focus;
+a border that came and went with the focus changed the button's height, the row's with it,
+and so the size of a scaled message.
 
-See ADR 0058.
+See ADR 0058 and ADR 0091.
 
 `--preview "some text"` shows a message without saving it, through the same normalization
 the saved one gets. It is the way to see what a candidate message looks like at the cap.

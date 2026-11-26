@@ -237,6 +237,29 @@ public class IntervalScheduleTests
     }
 
     /// <summary>
+    /// The limit of the guard, which R-025 states: a jump back smaller than the time gone since
+    /// the deadline was armed leaves the deadline within the span it was armed with, so it
+    /// reads as a wait. The countdown is not restarted, and the reminder comes at the deadline
+    /// on the clock. Armed at 09:00 for 09:30, the clock set back from 09:20 to 09:05 (found
+    /// unpinned by the branch review of 2026-11-26).
+    /// </summary>
+    [Fact]
+    public void R025_A_jump_back_smaller_than_the_time_gone_leaves_the_deadline_where_it_was()
+    {
+        var schedule = Create(30);
+        schedule.Restart(T0);
+        Assert.False(schedule.TryConsumeDue(T0 + TimeSpan.FromMinutes(20)));
+
+        var jumped = T0 + TimeSpan.FromMinutes(5);
+
+        Assert.False(schedule.TryConsumeDue(jumped));
+        Assert.False(schedule.JumpRestartedCountdown);
+        Assert.Equal(TimeSpan.FromMinutes(25), schedule.Remaining(jumped));
+        Assert.False(schedule.TryConsumeDue(T0 + TimeSpan.FromMinutes(29)));
+        Assert.True(schedule.TryConsumeDue(T0 + TimeSpan.FromMinutes(30)));
+    }
+
+    /// <summary>
     /// The other direction needs no guard and must not get one: a DispatcherTimer does not
     /// tick while the machine sleeps, so a deadline that passed during sleep is a reminder
     /// that is genuinely owed, and it fires on the first tick after waking.

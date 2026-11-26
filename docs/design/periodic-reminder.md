@@ -44,8 +44,10 @@ See ADR 0048; `ISessionMonitor` and its `Locked` event are ADR 0063.
 **The clock can move backwards.** An NTP correction or a hand-set clock would otherwise
 postpone the reminder by however far it jumped. `TryConsumeDue` notices a deadline further
 out than a whole interval could put it (the span it was armed with, since 89de6c8: ADR 0047)
-and starts over. The other direction needs no guard
-and must not get one — see the sleep case above.
+and starts over. A jump smaller than the time gone since the deadline was armed leaves the
+deadline within that span, looks like a wait, and postpones the reminder by as much as the
+clock went back: the wall clock alone cannot tell the two apart (R-025). The other direction
+needs no guard and must not get one — see the sleep case above.
 
 The coordinator keeps two times of its own, the last reminder shown (`_lastShownAt`, for the
 unlock debounce) and the last reading of the activity monitor (`_lastActivityReadAt`, for the

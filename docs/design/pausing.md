@@ -71,7 +71,8 @@ one with one line when the hold starts, one more only when the reason changes, a
 total when it finally appears, or is raised because its window was already open: the coordinator
 keeps the moment the hold began (`_heldSince`) for that line alone, and clears it on a lock, an
 unlock, a settings change, or a clock moved back, which restart the countdown anyway
-(`IntervalSchedule.JumpRestartedCountdown` tells it about the last of those). The retries in
+(`IntervalSchedule.JumpRestartedCountdown` tells it about the last of those, and that tick
+writes `Clock moved back: countdown restarted`, hold or no hold). The retries in
 between, and the idle 10-second readings, write nothing (ADR 0073).
 
 `--detect` shows the raw readings and exits. It exists because neither signal can be

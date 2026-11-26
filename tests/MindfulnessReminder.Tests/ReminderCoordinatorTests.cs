@@ -1363,6 +1363,48 @@ public class ReminderCoordinatorTests
         Assert.Equal(["Periodic reminder shown: Ground yourself"], _log.Lines);
     }
 
+    /// <summary>
+    /// The restart of the countdown by a clock moved back is an event a reader of the log looks
+    /// for: without its line, the reminder that follows comes at a time nothing explains.
+    /// </summary>
+    [Fact]
+    public void R112_A_clock_moved_back_logs_that_the_countdown_restarted()
+    {
+        using var coordinator = CreateCoordinator();
+        coordinator.Start();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        _timer.RaiseTick();
+        _log.Clear();
+
+        _clock.Advance(TimeSpan.FromHours(-1));
+        _timer.RaiseTick();
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        _timer.RaiseTick();
+
+        Assert.Equal(["Clock moved back: countdown restarted"], _log.Lines);
+    }
+
+    [Fact]
+    public void R112_A_clock_moved_back_during_a_hold_logs_the_restart_after_the_hold()
+    {
+        using var coordinator = CreateCoordinator();
+        coordinator.Start();
+        _log.Clear();
+        _activity.Snapshot = ActivitySnapshot.Idle with { MicrophoneInUse = true };
+        _clock.Advance(TimeSpan.FromMinutes(30));
+        _timer.RaiseTick();
+
+        _clock.Advance(TimeSpan.FromHours(-1));
+        _timer.RaiseTick();
+
+        Assert.Equal(
+            [
+                "Periodic reminder held back: microphone or camera in use, looking again every 20 s",
+                "Clock moved back: countdown restarted",
+            ],
+            _log.Lines);
+    }
+
     [Fact]
     public void R112_A_short_hold_reads_as_one_minute()
     {

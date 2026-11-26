@@ -201,10 +201,24 @@ public partial class SettingsWindow : Window
     /// The retry gap is shared by the two pauses, so it stays available while either is on.
     /// An OR of two checkboxes is not something a plain binding can express, and a
     /// MultiBinding would mean a converter class for one line of logic.
+    /// A complaint on screen goes with the change, as it does with an edit of a box (R-043).
     /// </summary>
     /// <param name="sender">The pause checkbox that changed; not read.</param>
     /// <param name="e">The change; not read.</param>
-    private void OnPauseToggled(object sender, RoutedEventArgs e) => SyncRetryAvailability();
+    private void OnPauseToggled(object sender, RoutedEventArgs e)
+    {
+        SyncRetryAvailability();
+        ClearError();
+    }
+
+    /// <summary>
+    /// Clears the complaint when a reminder is switched on or off: unticking the reminder whose
+    /// box was refused resolves the complaint as much as retyping the box does, and a line left
+    /// on screen until the next Save would be about nothing (R-043).
+    /// </summary>
+    /// <param name="sender">The reminder checkbox that changed; not read.</param>
+    /// <param name="e">The change; not read.</param>
+    private void OnSwitchToggled(object sender, RoutedEventArgs e) => ClearError();
 
     /// <summary>
     /// Enables the retry gap's row while either pause is ticked, and greys it out otherwise.

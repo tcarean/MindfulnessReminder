@@ -32,7 +32,7 @@ fixes land.
 | CR-02 | S2 | After the clock moves back, every unlock reminder is skipped until the clock catches up | fixed in `c17fc03` |
 | CR-03 | S3 | After the clock moves back, the tooltip stops following a call or full screen | fixed in `c17fc03` |
 | CR-04 | S3 | The process is system-DPI-aware, not PerMonitorV2 as the code and ADR 0041 say | fixed in `1613376` and `a9ae321` |
-| CR-05 | S3 | A sign-out or restart that is cancelled still ends the tray copy, with no trace | open: to be observed first |
+| CR-05 | S3 | A sign-out or restart that is cancelled still ends the tray copy, with no trace | open: the application's half shown, the owner's observation and decision left |
 | CR-06 | S3 | Assigning `Topmost = true` again does nothing, so an open reminder is raised by `Activate()` alone | fixed in `0abb279` |
 | CR-07 | S3 | A message cut at 50 can end in half a surrogate pair, and log lines carrying it are lost | fixed in `3eb5736` |
 | CR-08 | S3 | The text boxes of Settings open a light context menu in the dark window | fixed in `d1d909d` |
@@ -48,16 +48,21 @@ fixes land.
 | CR-18 | S4 | R-113's combined suffixes are not pinned | fixed in `482328e` |
 | CR-19 | S4 | `R032_The_full_screen_switch...` does not show the switch turning anything off | fixed in `421d82e` |
 | CR-20 | S4 | `IDecisionLog`'s comment places its implementation in App | fixed in `5e4b28b` |
+| CR-21 | S3 | A message of two lines is scaled down, and rescales as `Close` gains and loses the focus | fixed in `47ae3c8` |
+| CR-22 | S4 | The reason given for the `TextBlock` style having no `Foreground` setter is not true of this application | fixed in `56c6352` |
 
 A status of `fixed in` names the commit of the fix, on `main` once its branch is merged; the
 entry below says what was done and what is left for the owner to look at. An entry not marked
 is open, and a fix session takes the first open one in "Suggested order".
 
-**Since 2026-11-14 no entry is left for a fix session.** The only one open, CR-05, waits for
-the owner to observe it in their own copy, and nothing in it is started before that, the log
-line its direction mentions included. What else is left is not a fix task either: Q2 to Q9
-wait for the owner's answers ("Questions for the owner"), and U1 to U6 for someone to observe
-them ("Unverified claims").
+**One entry is open, and it is not a fix session's yet.** CR-05 waits for the owner to
+observe it in their own copy and to decide what the application should do; a simulation on
+2026-11-26 showed the application's half of it, and nothing of the fix is started before the
+decision, the log line its direction mentions included. On 2026-11-26 the owner answered Q2 to Q9, each with its recommendation
+(ADR 0090; what was done is under each question), and had three claims measured: U4 is
+confirmed and entered as CR-21, and U5 is confirmed and entered as CR-22, both fixed the same
+day at the owner's word; U3 is disproved on this machine and listed under "Rejected claims".
+U1, U2 and U6 wait for someone to observe them ("Unverified claims").
 
 No S1 was found: for a clock that only moves forward, with a registry that accepts writes, the
 reviewers and the probes found the reminders appearing and being held back as
@@ -238,6 +243,20 @@ No tray start was made from the worktree: it would repair the auto-start entry t
   messages on a window of the application's own instead of leaving them to `Application`. A
   line in the decision log on every exit (`OnExit`) is cheap, would have settled this from the
   file, and is worth its own requirement row whatever is decided.
+- Simulated on 2026-11-26, at the owner's word, without ending any session. A script started
+  the worktree build with `--preview` (the same `Application`, `ShutdownMode` and absence of
+  a `SessionEnding` handler as the tray copy), waited for the reminder to be on screen and
+  two seconds more, sent `WM_QUERYENDSESSION` to each top-level window of that process, as
+  Windows does when a sign-out is asked for, and sent nothing else: no `WM_ENDSESSION`. In
+  two runs the windows answered 1 (one input-method window, `MSCTFIME UI`, answered 0) and
+  the process was seen gone within 409 ms and 528 ms of the first query, exit code 0, the
+  last two windows no longer existing when their turn came. A control with nothing sent was
+  still running eight seconds after its window appeared. So the application ends itself at the question, before Windows says
+  whether the session ends. Not shown by this: that Windows puts the question to the tray
+  copy when another program then blocks the sign-out and the user cancels, which is the
+  owner's observation still, and the observation of 2026-11-05 above still goes the other
+  way. The tray copy itself was not used: a tray start of the worktree build would repair
+  the auto-start entry (R-006).
 - Status: open. Passed over on 2026-11-13, when the owner had the first five bugs fixed and
   CR-06 was taken in its place: the scenario has to be observed in the owner's copy before
   anything is decided, and the Restart it needs may close other programs. Passed over again
@@ -245,7 +264,9 @@ No tray start was made from the worktree: it would repair the auto-start entry t
   and a third time when the five after those were fixed (CR-12 to CR-16). Passed over a fourth
   time on 2026-11-14, when the owner asked for the next five and the four others still open
   were fixed (CR-17 to CR-20). It is the only finding left open, and it waits for the owner's
-  observation, not for a session.
+  observation, not for a session. Since 2026-11-26 the application's half is shown by the
+  simulation above; what is left is the owner's observation of the whole sequence and the
+  decision the direction names, after which the fix is a task of its own.
 
 ### CR-06. Assigning `Topmost = true` again does nothing, so an open reminder is raised by `Activate()` alone
 
@@ -386,11 +407,62 @@ No tray start was made from the worktree: it would repair the auto-start entry t
   `Watched for 3 seconds.` The second review found `--detect --preview 30` still showing
   `30`, a `--detect` before `--preview` not being counted: fixed in `7116d61`.
 
+### CR-21. A message of two lines is scaled down, and rescales as `Close` gains and loses the focus
+
+- Where: `src/MindfulnessReminder.App/BreakWindow.xaml`: the `Viewbox` around `MessageText`,
+  in the row of the grid that takes what the dot and the button leave, and the
+  `IsKeyboardFocused` trigger of `CloseButtonStyle`, which gives the button a border 2 thick
+  that it does not have otherwise.
+- What happens: one line is all that fits at full size. A message that wraps to two lines
+  needs 79.6 px of height, and the row leaves 71 while `Close` has the focus and 75 while it
+  does not, so the text is drawn at 0.892 of its size when the reminder appears (it takes the
+  focus, R-070) and at 0.946 once the user clicks another window: the message changes size on
+  screen as the focus comes and goes. A one-line message is not affected.
+- Contradicts: nothing in R-072, whose two examples hold. Three texts say that two lines fit:
+  the comment in `BreakWindow.xaml` ("three lines at this type size, which is one more than
+  fits above the button"), `docs/design/two-reminders.md` and ADR 0058.
+- Confirmed by: measurement on 2026-11-26, as U4 asked. The worktree build at `551ab70`,
+  started with `--preview "<text>"`; a script read the rectangles of the window, the message
+  and the button through UI Automation, with `Close` focused and after a window of the
+  script's own took the focus (the trace of each reading says which). The monitor was at
+  100 %: the window read 440 x 260. The message block is 332 wide, so its width gives the
+  scale.
+
+  | Message | Lines | Scale, `Close` focused | Scale, not focused |
+  | --- | --- | --- | --- |
+  | `Ground yourself` | 1 (40 px high) | 1.000 | 1.000 |
+  | `a message of about thirty characters` (36) | 2 (79.6 px) | 0.892 | 0.946 |
+  | `Take a slow breath and look away` (32) | 2 | 0.892 | 0.946 |
+  | `Breathe in slowly, hold it, and breathe out slowly` (50) | 2 | 0.892 | 0.946 |
+  | fifty `W` | 5 (199.8 px) | 0.355 | 0.380 |
+
+  The button read 43 high with the focus and 39 without, the 4 px of its border. Not looked
+  at: another scale of the monitor, and how the change of size looks to the eye.
+- Direction: a choice for the owner. Either make two lines fit at full size (about 9 px more
+  for the text, from the margins around it, with the button's border always 2 thick and only
+  its colour changing with the focus, so that the row keeps one height), or keep the scaling
+  and only stop the rescale (the constant border alone), and correct the three texts to say
+  that one line fits. Recommendation: the first; R-072 keeps its wording either way. ADR 0058
+  is merged, so it is corrected by a dated note or a new record (ADR 0024). The window is App
+  (ADR 0042): the check is this measurement again, not a test.
+- Status: fixed in `47ae3c8`, 2026-11-26. The owner chose the first direction (ADR 0091). The
+  margins of the `Viewbox` are 15 and 10, which leaves the row 82 high, and the border of
+  `Close` is always 2 thick, transparent without the focus. The measurement of the entry,
+  run again on the worktree build, is the check, the first one being its red: one line and
+  the three messages of two lines read 1.000 with `Close` focused and not focused (they were
+  0.892 and 0.946), the button 43 high in both states (it was 43 and 39), and fifty `W`
+  0.416, still scaled down. R-072 says that two lines fit and that the focus does not change
+  the size. The three texts that said two lines fit are true now; ADR 0058 carries a dated
+  note that they were not. Looked at in captures of `--preview` from both builds, with and
+  without the focus: a one-line message sits 1.5 px higher than it did, and the button no
+  longer moves 2 px as the focus changes. Not looked at: a monitor at another scale.
+
 ## S4
 
 At `17cc429` the tests named here passed and would have gone on passing with the code they
-claim to guard removed. All ten entries are fixed since 2026-11-14, and each status says which
-fault its test now fails against. Strengthening one is a change to a test, not a test edited to
+claim to guard removed. The ten entries of the review itself, CR-11 to CR-20, are fixed since
+2026-11-14, and each status says which fault its test now fails against; CR-22 was entered and
+fixed on 2026-11-26. Strengthening one is a change to a test, not a test edited to
 pass (the rule "No test edited to pass"): each fix first shows the strengthened test red
 against the mutation named, then green against the code as it is.
 
@@ -584,6 +656,52 @@ against the mutation named, then green against the code as it is.
   says what a write owes its caller: it does not throw for a text that is not null, and a
   line that cannot be kept is dropped.
 
+### CR-22. The reason given for the `TextBlock` style having no `Foreground` setter is not true of this application
+
+- Where: the comment above `<Style TargetType="TextBlock">` in
+  `src/MindfulnessReminder.App/Theme/DarkTheme.xaml`; `docs/design/dark-theme.md`, the rule
+  "`TextBlock`'s implicit style has no `Foreground` setter, only a trigger"; ADR 0065, rule 2
+  and the alternative rejected with it.
+- What is wrong: the three say that a setter "would beat the inherited value on the
+  `TextBlock` a `ContentPresenter` generates for a `CheckBox` caption, so a disabled checkbox
+  would keep bright text". The theme is merged into each window's resources (ADR 0064), and
+  from there the implicit style does not reach that `TextBlock` at all: the caption has no
+  style, and it is grey because it inherits the `Foreground` that the `CheckBox`'s own
+  template trigger sets. A setter in the style would change nothing for a caption. What the
+  texts describe happens only with the style in `Application.Resources`, where ADR 0064
+  forbids the theme to be. The rule itself harms nothing, and the behaviour is right.
+- Confirmed by: a probe on 2026-11-26, as U5 asked: a throwaway program, .NET 8, that merges
+  the worktree build's `DarkTheme.xaml` into the resources of a window built from XAML, as
+  `SettingsWindow` does, and reads the `Foreground` of the caption of a disabled `CheckBox`,
+  where the value comes from and whether the `TextBlock` has a style.
+
+  | Arrangement | The caption's style | Its `Foreground` | A disabled `TextBlock` placed in the window |
+  | --- | --- | --- | --- |
+  | the theme as it is | none | `#5E6A66`, inherited | `#5E6A66`, the style's trigger |
+  | plus an implicit `TextBlock` style with a red setter, in `Window.Resources` | none | `#5E6A66`, inherited | red, the style |
+  | the theme in the window, the red-setter style in `Application.Resources` | that style | red, the style | `#5E6A66`, the theme's trigger |
+
+  In all three the disabled `CheckBox` had `#5E6A66` from its template trigger. In the real
+  `SettingsWindow`, opened by the same program with every checkbox unticked, the four
+  checkbox captions and the two button captions had no style, and the eight labels and hints
+  that were disabled were `#5E6A66` from a style trigger: the labels' greying, which is what
+  the style is for, works. A first version of the probe, with the dictionary merged from code
+  after the window was constructed, read labels that had the style and not its values; built
+  from XAML they have both. Why was not isolated, and the application does not build a
+  window that way.
+- Direction: correct the three texts. The style has no setter because it needs none: an
+  enabled label inherits the window's colour, and the trigger greys a disabled one. A
+  checkbox caption is not reached by the style and greys through its `CheckBox`. The warning
+  is worth keeping for the day the theme is merged into `Application.Resources`: there the
+  setter does beat the inherited grey, as the third row shows. ADR 0065 is merged, so its
+  reason gets a dated note (ADR 0024). No behaviour changes and no test comes first: it is a
+  comment and two documents.
+- Status: fixed in `56c6352`, 2026-11-26, as the direction says: the comment in
+  `DarkTheme.xaml` and the rule in `docs/design/dark-theme.md` give the reason measured, and
+  ADR 0065 carries a dated note that quotes the reason it corrects, placed after its
+  `## Decision`, where the gate wants it. A comment and two documents, so no test came first,
+  and the probe was not run again: no behaviour changed.
+
 ## Questions for the owner
 
 Each comes with a recommendation (the rule "Questions to the owner"). None was decided here.
@@ -599,33 +717,76 @@ Each comes with a recommendation (the rule "Questions to the owner"). None was d
   interval armed at 09:30 and a clock set back from 09:50 to 09:35: the reminder still comes at
   10:00 on the clock, 45 real minutes after the last. A smaller jump cannot be told from a wait
   on the wall clock alone. Recommendation: reword the row to promise what its example shows.
+  **Answered 2026-11-26:** the recommendation (ADR 0090). R-025 and
+  `docs/design/periodic-reminder.md` say what the guard does and give this example; no code
+  changed (`84e9307`). The branch review of 2026-11-26 found the new sentence pinned by no
+  test: a guard that restarted on any step back left all 402 green. Since `336c1a5`
+  `R025_A_jump_back_smaller_than_the_time_gone_leaves_the_deadline_where_it_was` pins it;
+  green against the code as it is, red with the guard's limit lowered by ten minutes
+  (`Assert.False() Failure`, the jump read as a restart).
 - **Q3. R-112 against the code, twice.** It cites "(R-012, R-025)" for the two "window already
   open" lines; the periodic one is R-023. And it says a clock moved back "ends a hold without a
   line of its own, the line of that event following", but a clock jump writes no line
   (`ReminderCoordinator.HandleTick`, the `JumpRestartedCountdown` branch): the file shows
   `Periodic reminder held back: ...` with nothing after it. Recommendation: correct the
   citation, and write one line when the countdown is restarted by a jump, which is the event a
-  reader of the log would look for.
+  reader of the log would look for. **Answered 2026-11-26:** the recommendation (ADR 0090).
+  R-112 cites R-023, and the tick that finds the countdown restarted by a jump writes
+  `Clock moved back: countdown restarted` (`DecisionLog.ClockMovedBack`), during a hold or
+  not. The tests are `R112_A_clock_moved_back_logs_that_the_countdown_restarted` and
+  `R112_A_clock_moved_back_during_a_hold_logs_the_restart_after_the_hold`, both red before the
+  code (the line missing from the log), green with it (`37d1036`).
 - **Q4. A stored number too large for an `int`.** `PeriodicIntervalMinutes` of `99999999999`
   fails `int.TryParse` and reads as 30, logged under "defaults used for"; `99999` reads as 480,
   logged as clamped. R-051 has a clause for each. Recommendation: leave the code, and say in
-  R-051 that a number that does not fit is one that does not parse.
+  R-051 that a number that does not fit is one that does not parse. **Answered 2026-11-26:**
+  the recommendation (ADR 0090). R-051 says so, and
+  `R051_A_number_too_large_for_an_integer_reads_as_the_default` pins it; the test passed at
+  once, the code being as it was (`0cfbcee`).
 - **Q5. A blank or over-long stored message leaves no trace in the log.**
   `RegistrySettingsStore.ReadText` records a fallback only for a missing or non-string value. An
   `UnlockMessage` of `""` loads as `Ground yourself` and a 70-character one is cut, each with a
   plain `Settings loaded:` line, while ADR 0073 gives "a setting that fell back to its default"
   as a reason the log exists. Recommendation: name them, as the numbers are named when clamped.
+  **Answered 2026-11-26:** the recommendation (ADR 0090). A stored message with nothing to say
+  (`ReminderSettings.IsMessageEmpty`) joins `defaults used for`, in reading order, and one
+  over the limit adds `; cut <name> <length read> -> <length kept>` after the clamps; a
+  message only trimmed adds nothing (R-051, R-113). The tests are
+  `R113_A_blank_stored_message_is_named_among_the_defaults` and
+  `R113_An_over_long_stored_message_is_reported_as_cut`, both red before the code, and
+  `R113_A_message_that_is_only_trimmed_adds_nothing`, green before and after (`a2ffc79`).
+  The branch review of 2026-11-26 found an over-long message of which the cut leaves nothing
+  (half a character, fifty spaces and a letter) named twice, `defaults used for
+  UnlockMessage; cut UnlockMessage 52 -> 15`, the 15 being the length of the default text.
+  Since `336c1a5` it is named among the defaults only
+  (`R113_An_over_long_message_of_which_nothing_is_kept_is_named_among_the_defaults_only`,
+  red before the fix). The same review found that a stored message within the limit that
+  ends in half a character loses it with no word in the log (`Breathe` and a high surrogate
+  loads as `Breathe`): the row promises only blank and over-long, so it is as decided. Asked
+  the same day whether to report it too, the owner left it so.
 - **Q6. A message of invisible characters.** `NormalizeMessage` and `IsMessageAcceptable` use
   `char.IsWhiteSpace`, so a message made only of U+200B or U+FEFF is accepted and the reminder
-  shows nothing. Recommendation: leave it; it needs a deliberate paste.
+  shows nothing. Recommendation: leave it; it needs a deliberate paste. **Answered
+  2026-11-26:** the recommendation (ADR 0090). Nothing changed.
 - **Q7. "Restarted after an error" after a restart with no error.** The registration also
   brings the copy back after a hang and after an installer closes it (R-100), and every
   `--restarted` start shows the balloon that points to the Windows Application log (R-102),
   where there is then nothing. Recommendation: reword the balloon to "Restarted by Windows.",
-  with the log named only as where an error would be.
+  with the log named only as where an error would be. **Answered 2026-11-26:** the
+  recommendation (ADR 0090). The balloon reads `Restarted by Windows. If an error caused it,
+  the details are in the Windows Application log.` (R-102, `README.md`; `74649cd`). Left for
+  the owner, in their copy: a start with `--restarted`, to see the balloon.
 - **Q8. A complaint that outlives its cause.** After a refused Save, the complaint is cleared
   only by typing (`OnAnyTextChanged`). Unticking the reminder or the pause, which also resolves
   it, leaves it on screen until Save. Recommendation: clear it on the checkboxes too.
+  **Answered 2026-11-26:** the recommendation (ADR 0090). The four checkboxes clear the
+  complaint (`OnSwitchToggled`, `OnPauseToggled`; R-043; `551ab70`). Measured with a throwaway
+  program that opens `SettingsWindow` with a save function that refuses, clicks `Save` and
+  changes a checkbox: on the build of `main` the error line stayed `Visible` in all five
+  cases (the two pauses and the periodic reminder after a refused save, the unlock reminder
+  after a blank message, the periodic reminder ticked again after a second refused save); on
+  the worktree build it was `Collapsed` in all five. The checkbox was changed through
+  `IsChecked`, not by a click of the mouse.
 - **Q9. A character made of several code points can still be cut in the middle.** After
   CR-07 the cut at 50 never leaves half a surrogate pair, but a flag (two regional
   indicators), a joined family or a letter with a skin tone is several whole pairs, and the
@@ -634,7 +795,8 @@ Each comes with a recommendation (the rule "Questions to the owner"). None was d
   no probe was run. Backing the cut off to a text-element boundary
   (`StringInfo`) would cover it without changing what the limit counts. Recommendation: leave
   it; it needs such a character exactly at the 50th unit of a message, and the result is one
-  odd symbol at the end.
+  odd symbol at the end. **Answered 2026-11-26:** the recommendation (ADR 0090). Nothing
+  changed.
 
 ## Unverified claims
 
@@ -659,19 +821,22 @@ observes it.
 - **U3. `QUNS_APP` (7) is mapped to `FullScreen` (ADR 0051).** If Windows reports 7 while an
   ordinary windowed Store application has the focus, reminders are held back whenever one is
   in front. `--detect 20` with Calculator or Settings focused settles it. The owner's log has
-  three holds for full screen in 18 days.
+  three holds for full screen in 18 days. **Measured 2026-11-26: not so on this machine**; see
+  "Rejected claims".
 - **U4. A two-line message may be scaled down too.** The documents say two lines fit above the
   button at full size. By the reviewer's arithmetic, not measured, about 75 px are left for the
   text and two lines of Segoe UI at 30 px need about 80, and the button's 2 px focus border
   would make a wrapped message rescale slightly as the window gains or loses the focus.
   `--preview "a message of about thirty characters"` settles it. R-072's two examples hold
-  either way.
+  either way. **Measured 2026-11-26: confirmed, both halves.** Two lines need 79.6 px and get
+  71 or 75; the figures are in CR-21, which this claim became.
 - **U5. A reason in `docs/design/dark-theme.md` and ADR 0065, rule 2.** They say a `Foreground`
   setter in the implicit `TextBlock` style "would beat the inherited value on the TextBlock a
   ContentPresenter generates for a CheckBox caption". The reviewer holds that an implicit style
   for a non-`Control` type in `Window.Resources` does not cross a template boundary, so the
   reason would be true only for a dictionary merged into `Application.Resources`, which
-  ADR 0064 forbids. The behaviour is right either way.
+  ADR 0064 forbids. The behaviour is right either way. **Measured 2026-11-26: confirmed.** The
+  figures are in CR-22, which this claim became.
 - **U6. A remote session.** ADR 0063 forwards only `SessionLock` and `SessionUnlock`. If a
   remote-desktop disconnect arrives without a lock, the timer keeps running in a session nobody
   sees. Not checked. On the console the reviewer found the owner's log pairing 38 locks with 38
@@ -679,7 +844,21 @@ observes it.
 
 ## Rejected claims
 
-None. Every claim of a defect or a test gap was either confirmed or left unverified above.
+None at the review. Every claim of a defect or a test gap was then either confirmed or left
+unverified above. One was disproved since:
+
+- **U3, measured 2026-11-26.** On this machine (Windows 10 Home, build 19045) a windowed Store
+  application in front does not make Windows report `QUNS_APP`. A script started the
+  application, then the worktree build with `--detect`, and read
+  `SHQueryUserNotificationState` and the foreground window once a second beside it. With
+  Calculator in front (`ApplicationFrameHost`, `ApplicationFrameWindow`, "Calculator") the
+  state was 5 at each of the nine readings taken while it was in front (the tenth found the
+  dialog of `--detect` there), and with Settings in front the same; with Notepad, the
+  control, 5 as well. The dialog of a second run of 8 seconds with Calculator in
+  front read `0:01 - 0:08   mic off, camera off, Normal   ->  None` and
+  `A reminder would have been shown at any point in this run.` Not measured: a Store
+  application in full screen or in tablet mode, and Windows 11. The mapping of 7 to
+  `FullScreen` (ADR 0051) stays as it is.
 
 ## Found sound
 
@@ -722,7 +901,8 @@ match its requirement rows; not probed further.
   menu (CR-08). Each entry says what to look at in the owner's copy.
 - Two monitors at different scales, a remote session, and a power loss during a call: no such
   setup was at hand (CR-04, U6, U1).
-- How the windows look: no XAML was rendered. U4 is arithmetic.
+- How the windows look: no XAML was rendered. U4 was arithmetic until it was measured on
+  2026-11-26 (CR-21).
 - The process: `scripts/`, the hooks, `tests/MindfulnessReminder.ProcessTests/`, CI. A review
   of its own.
 - `README.md`, the missing XML comments (ADR 0069) and the analyzer findings `CLAUDE.md` counts.
@@ -742,4 +922,7 @@ By severity, then by what unblocks what. Each line is one task.
 8. CR-11, CR-16 and CR-19 together: three small tests, no code. Done.
 9. CR-17 with CR-18: the tests of R-113. Done.
 10. CR-09, CR-10, CR-08, CR-20: small, any order. Done.
-11. Q2 to Q9 as the owner answers them; U1 to U6 as someone observes them.
+11. Q2 to Q9 as the owner answers them; U1 to U6 as someone observes them. Q2 to Q9 done,
+    and U3, U4 and U5 measured; U1, U2 and U6 are left.
+12. CR-21, after the owner's choice: the window is looked at with `--preview`. Done.
+13. CR-22: a comment and two documents, no code. Done.

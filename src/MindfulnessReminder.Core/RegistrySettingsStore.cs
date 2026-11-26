@@ -56,7 +56,7 @@ public sealed class RegistrySettingsStore : ISettingsStore
     /// <summary>A store that keeps the settings under <see cref="KeyPath"/>.</summary>
     /// <param name="registry">The per-user registry to read and write.</param>
     /// <param name="log">
-    /// Where each load and save is written, with what fell back or was clamped (R-113);
+    /// Where each load and save is written, with what fell back, was clamped or was cut (R-113);
     /// <c>null</c> keeps none.
     /// </param>
     public RegistrySettingsStore(IRegistryStore registry, IDecisionLog? log = null)
@@ -77,15 +77,15 @@ public sealed class RegistrySettingsStore : ISettingsStore
         {
             // A key this account may not read (a policy, security software) is no more a
             // reason to fail to start than a missing one: the defaults stand.
-            _log.Write(DecisionLog.SettingsLoaded(ReminderSettings.Default, [], [], refused: true));
+            _log.Write(DecisionLog.SettingsLoaded(ReminderSettings.Default, [], [], [], refused: true));
             return ReminderSettings.Default;
         }
     }
 
     /// <summary>
     /// Reads the eight values, each falling back to its default when absent or unparseable,
-    /// normalizes the result, and writes to the log what fell back and what was clamped. A
-    /// registry error is left for <see cref="Load"/> to catch.
+    /// normalizes the result, and writes to the log what fell back, what was clamped and which
+    /// message was cut. A registry error is left for <see cref="Load"/> to catch.
     /// </summary>
     /// <returns>The settings as stored, normalized.</returns>
     private ReminderSettings Read()
@@ -117,7 +117,11 @@ public sealed class RegistrySettingsStore : ISettingsStore
         AddClamp(clamps, IntervalValueName, read.IntervalMinutes, settings.IntervalMinutes);
         AddClamp(clamps, RetryValueName, read.RetrySeconds, settings.RetrySeconds);
 
-        _log.Write(DecisionLog.SettingsLoaded(settings, fallbacks, clamps, refused: false));
+        var cuts = new List<string>();
+        AddCut(cuts, UnlockMessageValueName, read.UnlockMessage, settings.UnlockMessage);
+        AddCut(cuts, PeriodicMessageValueName, read.PeriodicMessage, settings.PeriodicMessage);
+
+        _log.Write(DecisionLog.SettingsLoaded(settings, fallbacks, clamps, cuts, refused: false));
         return settings;
     }
 
@@ -173,11 +177,16 @@ public sealed class RegistrySettingsStore : ISettingsStore
     /// Only a missing value, or one that is not a string, falls back here. What the value SAYS
     /// is left to <see cref="ReminderSettings.NormalizeMessage"/>, which is where "empty means
     /// the default" and the length cap live, so that the rule is written once for the registry
-    /// and the dialog alike.
+    /// and the dialog alike. A stored text with nothing to say is returned as it is, for that
+    /// rule to turn into the default, and only named here, since for the log it fell back like
+    /// a missing one (R-113).
     /// </summary>
     /// <param name="valueName">The value under <see cref="KeyPath"/>.</param>
     /// <param name="fallback">What a missing or non-string value reads as.</param>
-    /// <param name="fallbacks">Gets the value's name added when the fallback is used.</param>
+    /// <param name="fallbacks">
+    /// Gets the value's name added when the fallback is used, or when the stored text is one
+    /// <see cref="ReminderSettings.IsMessageEmpty"/> calls empty.
+    /// </param>
     /// <returns>
     /// The text as <see cref="IRegistryStore.GetString"/> returns it, not yet normalized, or
     /// <paramref name="fallback"/>.
@@ -186,6 +195,11 @@ public sealed class RegistrySettingsStore : ISettingsStore
     {
         if (_registry.GetString(KeyPath, valueName) is { } text)
         {
+            if (ReminderSettings.IsMessageEmpty(text))
+            {
+                fallbacks.Add(valueName);
+            }
+
             return text;
         }
 
@@ -228,6 +242,39 @@ public sealed class RegistrySettingsStore : ISettingsStore
             clamps.Add(
                 valueName + " " + read.ToString(CultureInfo.InvariantCulture)
                 + " -> " + kept.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
+    /// <summary>
+    /// Records a stored message the length limit cut, for the log line (R-113). One of which
+    /// the cut left nothing is not recorded: it is among the fallbacks.
+    /// </summary>
+    /// <param name="cuts">
+    /// The list of cut texts, <c>&lt;name&gt; &lt;length read&gt; -&gt; &lt;length kept&gt;</c>.
+    /// </param>
+    /// <param name="valueName">The value's name.</param>
+    /// <param name="read">The message as stored, or the default when none was.</param>
+    /// <param name="kept">The message after <see cref="ReminderSettings.NormalizeMessage"/>.</param>
+    private static void AddCut(List<string> cuts, string valueName, string read, string kept)
+    {
+        // An over-long message of which the cut left nothing fell back to the default, and
+        // ReadText has named it there. It is not a cut as well: what was kept is the default
+        // text, whose length would stand in the line as if it were what is left of the message.
+        if (ReminderSettings.IsMessageEmpty(read))
+        {
+            return;
+        }
+
+        // The length the rule compared with the limit: what is left after its trimming. Folding
+        // a line break or a tab into a space, which the rule does first, changes no length, and
+        // string.Trim drops the same white space as the rule's own trim.
+        var length = read.Trim().Length;
+
+        if (length > ReminderSettings.MaxMessageLength)
+        {
+            cuts.Add(
+                valueName + " " + length.ToString(CultureInfo.InvariantCulture)
+                + " -> " + kept.Length.ToString(CultureInfo.InvariantCulture));
         }
     }
 

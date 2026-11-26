@@ -23,7 +23,7 @@
     events, no UI. Read "The periodic reminder" below before touching it.
   - `ReminderSettings.cs` — `record(bool PeriodicEnabled, int IntervalMinutes)` plus six
     init-only properties: the unlock switch, the two messages, the two pauses and their retry
-    gap. Also the bounds, `Normalize()`, and `NormalizeMessage()`. Everything that builds
+    gap. Also the bounds, `Normalize()`, `NormalizeMessage()` and `IsMessageEmpty()`. Everything that builds
     settings goes through `Normalize`. The properties are init-only rather than more
     positional parameters so that `new ReminderSettings(true, 30)` goes on meaning what it
     always meant.

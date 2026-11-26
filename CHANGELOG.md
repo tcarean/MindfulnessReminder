@@ -6,8 +6,30 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 
 ## [Unreleased]
 
+### Added
+
+- The decision log says when the clock was moved back and the countdown started over:
+  `Clock moved back: countdown restarted`. Until now the next reminder came at a time nothing
+  in the file explained (R-112; ADR 0090).
+- The `Settings loaded` line of the decision log names a stored message that was blank, under
+  `defaults used for`, and one that was too long, as `cut <name> <length read> -> <length
+  kept>`. Both used to be replaced or cut with no trace (R-051, R-113; ADR 0090).
+
+### Changed
+
+- The balloon of a copy that Windows started again now reads `Restarted by Windows. If an
+  error caused it, the details are in the Windows Application log.` Windows also restarts the
+  copy after a hang or an installer, and `Restarted after an error.` then pointed to a log
+  with nothing in it (R-102; ADR 0090).
+
 ### Fixed
 
+- A reminder message that wraps to two lines is now drawn at full size. It used to be drawn
+  about a tenth smaller than a one-line message, and it changed size when the reminder lost
+  or regained the focus (R-072; ADR 0091).
+- In Settings, the message about a refused Save now goes away when a checkbox is ticked or
+  unticked, as it did when a box was edited. Unticking the reminder whose box was refused used
+  to leave the message on screen until the next Save (R-043; ADR 0090).
 - After the clock is set back (by hand, or by a time sync), the unlock reminder appears again
   at the next unlock, and the tray tooltip goes on following a call or full screen. Both
   stopped until the clock had caught up with the time it was moved back from (R-011, R-034).

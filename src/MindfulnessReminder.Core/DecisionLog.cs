@@ -186,6 +186,12 @@ public static class DecisionLog
         return "Periodic reminder shown after " + Number(HeldMinutes(held)) + " min held back: " + message;
     }
 
+    /// <summary>
+    /// The tick that found the clock moved back and started the countdown over (R-025, R-112).
+    /// </summary>
+    /// <returns><c>Clock moved back: countdown restarted</c>.</returns>
+    public static string ClockMovedBack() => "Clock moved back: countdown restarted";
+
     /// <summary>A hold's length as the log states it: whole minutes, rounded up, 1 at least.</summary>
     /// <param name="held">How long the reminder was held back.</param>
     /// <returns>The minutes.</returns>
@@ -198,22 +204,32 @@ public static class DecisionLog
 
     /// <summary>Settings read from the registry at start (R-113).</summary>
     /// <param name="settings">What was read, after the clamp; not null.</param>
-    /// <param name="fallbacks">The names of the values that were missing or did not read; not null.</param>
+    /// <param name="fallbacks">
+    /// The names of the values that were missing or did not read, and of the messages stored
+    /// with nothing to say; not null.
+    /// </param>
     /// <param name="clamps">One text per number out of range, <c>&lt;name&gt; &lt;read&gt; -&gt; &lt;kept&gt;</c>; not null.</param>
+    /// <param name="cuts">
+    /// One text per message over the length limit, <c>&lt;name&gt; &lt;length read&gt; -&gt;
+    /// &lt;length kept&gt;</c>; not null.
+    /// </param>
     /// <param name="refused">Whether the registry refused to be read, every default used.</param>
     /// <returns>
     /// <c>Settings loaded: &lt;summary&gt;</c>, then <c>; defaults used for ...</c>, <c>; clamped
-    /// ...</c> or <c>; the registry refused to be read, every default used</c> as they apply.
+    /// ...</c> and <c>; cut ...</c>, in that order, or <c>; the registry refused to be read,
+    /// every default used</c>, as they apply.
     /// </returns>
     public static string SettingsLoaded(
         ReminderSettings settings,
         IReadOnlyList<string> fallbacks,
         IReadOnlyList<string> clamps,
+        IReadOnlyList<string> cuts,
         bool refused)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(fallbacks);
         ArgumentNullException.ThrowIfNull(clamps);
+        ArgumentNullException.ThrowIfNull(cuts);
 
         var text = new StringBuilder("Settings loaded: ").Append(Summary(settings));
 
@@ -230,6 +246,11 @@ public static class DecisionLog
         foreach (var clamp in clamps)
         {
             text.Append("; clamped ").Append(clamp);
+        }
+
+        foreach (var cut in cuts)
+        {
+            text.Append("; cut ").Append(cut);
         }
 
         return text.ToString();

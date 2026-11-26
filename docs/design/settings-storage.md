@@ -49,7 +49,9 @@ function, `SettingsCommit.TrySaveAndApply` bound by `App.ShowSettings` to the st
 coordinator's `ApplySettings` and the log. That function writes first and applies second, so
 settings are never in force that the next start would not read back; on a write refusal
 (`RegistryRefusal.IsWriteRefusal`) it writes the log line, applies nothing and returns
-`false`, and the window shows its complaint and stays open with what was typed. Any other
+`false`, and the window shows its complaint and stays open with what was typed. That
+complaint, like the one about a box, goes with the next edit of any box or change of any
+checkbox (`OnAnyTextChanged`, `OnSwitchToggled`, `OnPauseToggled`). Any other
 exception is not caught and ends in the crash handler. The eight values are written one by
 one with no rollback. A refusal that comes from the key's permissions comes at the first
 value, before anything is written: `WindowsRegistryStore.SetString` opens the key for writing
@@ -64,5 +66,10 @@ ended up with, the names of the values that were missing or unreadable and fell 
 number the clamp changed (`<name> <read> -> <kept>`); a key the account may not read says so in
 the same line. `Save` writes the settings it wrote. The three `Read*` helpers add a value's name
 to the list of fallbacks as they fall back; the clamps are found by comparing the two numbers
-before and after `Normalize`. `StartupRegistrar`, which shares the key, writes a line when it
+before and after `Normalize`. The two messages are named in the same line: `ReadText` adds to
+the fallbacks a stored text that `ReminderSettings.IsMessageEmpty` calls empty, which
+`NormalizeMessage` then turns into the default, and `AddCut` reports one whose trimmed length
+is above the limit (`cut <name> <length read> -> <length kept>`, after the clamps), unless
+nothing of it was kept, which the fallbacks already say; trimming alone is not reported
+(ADR 0090). `StartupRegistrar`, which shares the key, writes a line when it
 registers the Run entry, when it repairs its path, and when the registry refuses (ADR 0073).
