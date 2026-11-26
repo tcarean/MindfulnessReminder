@@ -49,18 +49,20 @@ fixes land.
 | CR-19 | S4 | `R032_The_full_screen_switch...` does not show the switch turning anything off | fixed in `421d82e` |
 | CR-20 | S4 | `IDecisionLog`'s comment places its implementation in App | fixed in `5e4b28b` |
 | CR-21 | S3 | A message of two lines is scaled down, and rescales as `Close` gains and loses the focus | fixed in `47ae3c8` |
+| CR-22 | S4 | The reason given for the `TextBlock` style having no `Foreground` setter is not true of this application | open |
 
 A status of `fixed in` names the commit of the fix, on `main` once its branch is merged; the
 entry below says what was done and what is left for the owner to look at. An entry not marked
 is open, and a fix session takes the first open one in "Suggested order".
 
-**Since 2026-11-14 no entry is left for a fix session.** CR-05 waits for the owner to observe
-it in their own copy, and nothing in it is started before that, the log line its direction
-mentions included. On 2026-11-26 the owner answered Q2 to Q9, each with its recommendation
-(ADR 0090; what was done is under each question), and had U4 measured: it is confirmed and
-entered as CR-21, which the owner had fixed the same day by the direction recommended. What
-else is left is not a fix task either: U1 to U3, U5 and U6 wait for someone to observe them
-("Unverified claims").
+**Two entries are open.** CR-05 waits for the owner to observe it in their own copy, and
+nothing in it is started before that, the log line its direction mentions included. CR-22, a
+reason that three texts give wrongly, is a fix session's to take. On 2026-11-26 the owner
+answered Q2 to Q9, each with its recommendation (ADR 0090; what was done is under each
+question), and had three claims measured: U4 is confirmed and entered as CR-21, which the
+owner had fixed the same day by the direction recommended; U5 is confirmed and entered as
+CR-22; U3 is disproved on this machine and listed under "Rejected claims". U1, U2 and U6 wait
+for someone to observe them ("Unverified claims").
 
 No S1 was found: for a clock that only moves forward, with a registry that accepts writes, the
 reviewers and the probes found the reminders appearing and being held back as
@@ -442,8 +444,9 @@ No tray start was made from the worktree: it would repair the auto-start entry t
 ## S4
 
 At `17cc429` the tests named here passed and would have gone on passing with the code they
-claim to guard removed. All ten entries are fixed since 2026-11-14, and each status says which
-fault its test now fails against. Strengthening one is a change to a test, not a test edited to
+claim to guard removed. The ten entries of the review itself, CR-11 to CR-20, are fixed since
+2026-11-14, and each status says which fault its test now fails against; CR-22 was entered on
+2026-11-26 and is open. Strengthening one is a change to a test, not a test edited to
 pass (the rule "No test edited to pass"): each fix first shows the strengthened test red
 against the mutation named, then green against the code as it is.
 
@@ -637,6 +640,48 @@ against the mutation named, then green against the code as it is.
   says what a write owes its caller: it does not throw for a text that is not null, and a
   line that cannot be kept is dropped.
 
+### CR-22. The reason given for the `TextBlock` style having no `Foreground` setter is not true of this application
+
+- Where: the comment above `<Style TargetType="TextBlock">` in
+  `src/MindfulnessReminder.App/Theme/DarkTheme.xaml`; `docs/design/dark-theme.md`, the rule
+  "`TextBlock`'s implicit style has no `Foreground` setter, only a trigger"; ADR 0065, rule 2
+  and the alternative rejected with it.
+- What is wrong: the three say that a setter "would beat the inherited value on the
+  `TextBlock` a `ContentPresenter` generates for a `CheckBox` caption, so a disabled checkbox
+  would keep bright text". The theme is merged into each window's resources (ADR 0064), and
+  from there the implicit style does not reach that `TextBlock` at all: the caption has no
+  style, and it is grey because it inherits the `Foreground` that the `CheckBox`'s own
+  template trigger sets. A setter in the style would change nothing for a caption. What the
+  texts describe happens only with the style in `Application.Resources`, where ADR 0064
+  forbids the theme to be. The rule itself harms nothing, and the behaviour is right.
+- Confirmed by: a probe on 2026-11-26, as U5 asked: a throwaway program, .NET 8, that merges
+  the worktree build's `DarkTheme.xaml` into the resources of a window built from XAML, as
+  `SettingsWindow` does, and reads the `Foreground` of the caption of a disabled `CheckBox`,
+  where the value comes from and whether the `TextBlock` has a style.
+
+  | Arrangement | The caption's style | Its `Foreground` | A disabled `TextBlock` placed in the window |
+  | --- | --- | --- | --- |
+  | the theme as it is | none | `#5E6A66`, inherited | `#5E6A66`, the style's trigger |
+  | plus an implicit `TextBlock` style with a red setter, in `Window.Resources` | none | `#5E6A66`, inherited | red, the style |
+  | the theme in the window, the red-setter style in `Application.Resources` | that style | red, the style | `#5E6A66`, the theme's trigger |
+
+  In all three the disabled `CheckBox` had `#5E6A66` from its template trigger. In the real
+  `SettingsWindow`, opened by the same program with every checkbox unticked, the four
+  checkbox captions and the two button captions had no style, and the eight labels and hints
+  that were disabled were `#5E6A66` from a style trigger: the labels' greying, which is what
+  the style is for, works. A first version of the probe, with the dictionary merged from code
+  after the window was constructed, read labels that had the style and not its values; built
+  from XAML they have both. Why was not isolated, and the application does not build a
+  window that way.
+- Direction: correct the three texts. The style has no setter because it needs none: an
+  enabled label inherits the window's colour, and the trigger greys a disabled one. A
+  checkbox caption is not reached by the style and greys through its `CheckBox`. The warning
+  is worth keeping for the day the theme is merged into `Application.Resources`: there the
+  setter does beat the inherited grey, as the third row shows. ADR 0065 is merged, so its
+  reason gets a dated note (ADR 0024). No behaviour changes and no test comes first: it is a
+  comment and two documents.
+- Status: open. Entered on 2026-11-26 from U5.
+
 ## Questions for the owner
 
 Each comes with a recommendation (the rule "Questions to the owner"). None was decided here.
@@ -743,7 +788,8 @@ observes it.
 - **U3. `QUNS_APP` (7) is mapped to `FullScreen` (ADR 0051).** If Windows reports 7 while an
   ordinary windowed Store application has the focus, reminders are held back whenever one is
   in front. `--detect 20` with Calculator or Settings focused settles it. The owner's log has
-  three holds for full screen in 18 days.
+  three holds for full screen in 18 days. **Measured 2026-11-26: not so on this machine**; see
+  "Rejected claims".
 - **U4. A two-line message may be scaled down too.** The documents say two lines fit above the
   button at full size. By the reviewer's arithmetic, not measured, about 75 px are left for the
   text and two lines of Segoe UI at 30 px need about 80, and the button's 2 px focus border
@@ -756,7 +802,8 @@ observes it.
   ContentPresenter generates for a CheckBox caption". The reviewer holds that an implicit style
   for a non-`Control` type in `Window.Resources` does not cross a template boundary, so the
   reason would be true only for a dictionary merged into `Application.Resources`, which
-  ADR 0064 forbids. The behaviour is right either way.
+  ADR 0064 forbids. The behaviour is right either way. **Measured 2026-11-26: confirmed.** The
+  figures are in CR-22, which this claim became.
 - **U6. A remote session.** ADR 0063 forwards only `SessionLock` and `SessionUnlock`. If a
   remote-desktop disconnect arrives without a lock, the timer keeps running in a session nobody
   sees. Not checked. On the console the reviewer found the owner's log pairing 38 locks with 38
@@ -764,7 +811,21 @@ observes it.
 
 ## Rejected claims
 
-None. Every claim of a defect or a test gap was either confirmed or left unverified above.
+None at the review. Every claim of a defect or a test gap was then either confirmed or left
+unverified above. One was disproved since:
+
+- **U3, measured 2026-11-26.** On this machine (Windows 10 Home, build 19045) a windowed Store
+  application in front does not make Windows report `QUNS_APP`. A script started the
+  application, then the worktree build with `--detect`, and read
+  `SHQueryUserNotificationState` and the foreground window once a second beside it. With
+  Calculator in front (`ApplicationFrameHost`, `ApplicationFrameWindow`, "Calculator") the
+  state was 5 at each of the nine readings taken while it was in front (the tenth found the
+  dialog of `--detect` there), and with Settings in front the same; with Notepad, the
+  control, 5 as well. The dialog of a second run of 8 seconds with Calculator in
+  front read `0:01 - 0:08   mic off, camera off, Normal   ->  None` and
+  `A reminder would have been shown at any point in this run.` Not measured: a Store
+  application in full screen or in tablet mode, and Windows 11. The mapping of 7 to
+  `FullScreen` (ADR 0051) stays as it is.
 
 ## Found sound
 
@@ -829,5 +890,6 @@ By severity, then by what unblocks what. Each line is one task.
 9. CR-17 with CR-18: the tests of R-113. Done.
 10. CR-09, CR-10, CR-08, CR-20: small, any order. Done.
 11. Q2 to Q9 as the owner answers them; U1 to U6 as someone observes them. Q2 to Q9 done,
-    and U4 measured; U1 to U3, U5 and U6 are left.
+    and U3, U4 and U5 measured; U1, U2 and U6 are left.
 12. CR-21, after the owner's choice: the window is looked at with `--preview`. Done.
+13. CR-22: a comment and two documents, no code.

@@ -165,3 +165,6 @@ no registry, no timer).
   and the two directions the same day, chose the recommended one and had it done on this
   branch, which was not yet merged (ADR 0091, `47ae3c8`). No plan of its own: the direction
   and the check, the same measurement again, were already in the entry.
+- **U3 and U5 were measured too**, at the owner's word, before the merge. U3 is disproved on
+  this machine and listed under the review's "Rejected claims"; U5 is confirmed and entered
+  as CR-22, which is left open: three texts to correct, no code.
