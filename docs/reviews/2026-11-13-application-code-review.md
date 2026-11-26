@@ -49,20 +49,19 @@ fixes land.
 | CR-19 | S4 | `R032_The_full_screen_switch...` does not show the switch turning anything off | fixed in `421d82e` |
 | CR-20 | S4 | `IDecisionLog`'s comment places its implementation in App | fixed in `5e4b28b` |
 | CR-21 | S3 | A message of two lines is scaled down, and rescales as `Close` gains and loses the focus | fixed in `47ae3c8` |
-| CR-22 | S4 | The reason given for the `TextBlock` style having no `Foreground` setter is not true of this application | open |
+| CR-22 | S4 | The reason given for the `TextBlock` style having no `Foreground` setter is not true of this application | fixed in `56c6352` |
 
 A status of `fixed in` names the commit of the fix, on `main` once its branch is merged; the
 entry below says what was done and what is left for the owner to look at. An entry not marked
 is open, and a fix session takes the first open one in "Suggested order".
 
-**Two entries are open.** CR-05 waits for the owner to observe it in their own copy, and
-nothing in it is started before that, the log line its direction mentions included. CR-22, a
-reason that three texts give wrongly, is a fix session's to take. On 2026-11-26 the owner
-answered Q2 to Q9, each with its recommendation (ADR 0090; what was done is under each
-question), and had three claims measured: U4 is confirmed and entered as CR-21, which the
-owner had fixed the same day by the direction recommended; U5 is confirmed and entered as
-CR-22; U3 is disproved on this machine and listed under "Rejected claims". U1, U2 and U6 wait
-for someone to observe them ("Unverified claims").
+**One entry is open, and it is not a fix session's.** CR-05 waits for the owner to observe it
+in their own copy, and nothing in it is started before that, the log line its direction
+mentions included. On 2026-11-26 the owner answered Q2 to Q9, each with its recommendation
+(ADR 0090; what was done is under each question), and had three claims measured: U4 is
+confirmed and entered as CR-21, and U5 is confirmed and entered as CR-22, both fixed the same
+day at the owner's word; U3 is disproved on this machine and listed under "Rejected claims".
+U1, U2 and U6 wait for someone to observe them ("Unverified claims").
 
 No S1 was found: for a clock that only moves forward, with a registry that accepts writes, the
 reviewers and the probes found the reminders appearing and being held back as
@@ -445,8 +444,8 @@ No tray start was made from the worktree: it would repair the auto-start entry t
 
 At `17cc429` the tests named here passed and would have gone on passing with the code they
 claim to guard removed. The ten entries of the review itself, CR-11 to CR-20, are fixed since
-2026-11-14, and each status says which fault its test now fails against; CR-22 was entered on
-2026-11-26 and is open. Strengthening one is a change to a test, not a test edited to
+2026-11-14, and each status says which fault its test now fails against; CR-22 was entered and
+fixed on 2026-11-26. Strengthening one is a change to a test, not a test edited to
 pass (the rule "No test edited to pass"): each fix first shows the strengthened test red
 against the mutation named, then green against the code as it is.
 
@@ -680,7 +679,11 @@ against the mutation named, then green against the code as it is.
   setter does beat the inherited grey, as the third row shows. ADR 0065 is merged, so its
   reason gets a dated note (ADR 0024). No behaviour changes and no test comes first: it is a
   comment and two documents.
-- Status: open. Entered on 2026-11-26 from U5.
+- Status: fixed in `56c6352`, 2026-11-26, as the direction says: the comment in
+  `DarkTheme.xaml` and the rule in `docs/design/dark-theme.md` give the reason measured, and
+  ADR 0065 carries a dated note that quotes the reason it corrects, placed after its
+  `## Decision`, where the gate wants it. A comment and two documents, so no test came first,
+  and the probe was not run again: no behaviour changed.
 
 ## Questions for the owner
 
@@ -892,4 +895,4 @@ By severity, then by what unblocks what. Each line is one task.
 11. Q2 to Q9 as the owner answers them; U1 to U6 as someone observes them. Q2 to Q9 done,
     and U3, U4 and U5 measured; U1, U2 and U6 are left.
 12. CR-21, after the owner's choice: the window is looked at with `--preview`. Done.
-13. CR-22: a comment and two documents, no code.
+13. CR-22: a comment and two documents, no code. Done.

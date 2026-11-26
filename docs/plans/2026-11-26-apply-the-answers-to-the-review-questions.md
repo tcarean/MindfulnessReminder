@@ -167,4 +167,5 @@ no registry, no timer).
   and the check, the same measurement again, were already in the entry.
 - **U3 and U5 were measured too**, at the owner's word, before the merge. U3 is disproved on
   this machine and listed under the review's "Rejected claims"; U5 is confirmed and entered
-  as CR-22, which is left open: three texts to correct, no code.
+  as CR-22, three texts to correct and no code, which the owner then had corrected on this
+  branch (`56c6352`).
