@@ -173,4 +173,4 @@ no registry, no timer).
   merge, one false line of the log (an over-long message of which nothing is kept, named
   twice) and one sentence of R-025 that no test pinned; both are fixed in `336c1a5`. Its
   third finding, a half character dropped with no word in the log from a message within the
-  limit, is put to the owner.
+  limit, was put to the owner, who left it as it is.

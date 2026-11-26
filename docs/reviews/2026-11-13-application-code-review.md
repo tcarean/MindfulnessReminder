@@ -762,8 +762,8 @@ Each comes with a recommendation (the rule "Questions to the owner"). None was d
   (`R113_An_over_long_message_of_which_nothing_is_kept_is_named_among_the_defaults_only`,
   red before the fix). The same review found that a stored message within the limit that
   ends in half a character loses it with no word in the log (`Breathe` and a high surrogate
-  loads as `Breathe`): the row promises only blank and over-long, so it is as decided, and
-  whether to report it too is a question for the owner.
+  loads as `Breathe`): the row promises only blank and over-long, so it is as decided. Asked
+  the same day whether to report it too, the owner left it so.
 - **Q6. A message of invisible characters.** `NormalizeMessage` and `IsMessageAcceptable` use
   `char.IsWhiteSpace`, so a message made only of U+200B or U+FEFF is accepted and the reminder
   shows nothing. Recommendation: leave it; it needs a deliberate paste. **Answered
