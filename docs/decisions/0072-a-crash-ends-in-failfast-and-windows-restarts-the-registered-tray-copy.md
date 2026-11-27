@@ -1,7 +1,7 @@
 # 0072. A crash ends in FailFast, and Windows restarts the registered tray copy
 
 Date: 2026-10-26
-Status: accepted 2026-10-26
+Status: accepted 2026-10-26; the tray icon hidden after the crash dialog superseded by 0096
 
 ## Context
 

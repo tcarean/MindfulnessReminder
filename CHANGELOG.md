@@ -22,6 +22,10 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 - `--detect <seconds>` times its run with a stopwatch. A system clock set back during the run
   used to stretch it by as much as the clock had lost, past the ten-minute cap too, and one
   set forward ended it early (R-081).
+- While the dialog `Mindfulness Reminder stopped` is up, the tray icon is gone and the Settings
+  and About windows are closed. Until now the tray menu still worked under it: `Exit` was
+  followed by a restart of the copy just exited, and a Save in Settings stored values that
+  were not applied (R-076; ADR 0096).
 
 ## [1.6.0] - 2026-11-27
 

@@ -435,17 +435,19 @@ public partial class App : WpfApplication
     }
 
     /// <summary>
-    /// Shows the error in a message box, hides the tray icon, and ends the process with a
-    /// fail-fast, which Windows takes as a crash: it logs the text and the stack, writes a dump
-    /// where it is set to, and starts the registered copy again (R-076, R-100). Never returns.
+    /// Takes the tray icon down and closes Settings and About, shows the error in a message
+    /// box, and ends the process with a fail-fast, which Windows takes as a crash: it logs the
+    /// text and the stack, writes a dump where it is set to, and starts the registered copy
+    /// again (R-076, R-100). Never returns.
     /// </summary>
     /// <param name="exception">What went wrong; rendered by <see cref="CrashReport.Format"/>.</param>
     private void ReportCrash(Exception exception)
     {
-        // The dialog below pumps messages, so the timer, the session events and the tray menu
-        // all keep running under it; an error from any of them lands here again. The first
-        // error is the one reported and the one that ends the process; a second one returns to
-        // its handler, which has already marked it handled, and waits for the OK.
+        // The dialog below pumps messages, so whatever is still alive under it, an open
+        // reminder or a callback already queued, keeps running; an error from it lands here
+        // again. The first error is the one reported and the one that ends the process; a
+        // second one returns to its handler, which has already marked it handled, and waits
+        // for the OK.
         if (Interlocked.Exchange(ref _crashReported, 1) == 1)
         {
             return;
@@ -470,14 +472,14 @@ public partial class App : WpfApplication
         // log swallows its own failures, so this cannot get in the way of the fail-fast (R-114).
         _log?.Write(DecisionLog.Crashed(text));
 
-        MessageBox.Show(
-            text,
-            VersionInfo.Name + " stopped",
-            MessageBoxButton.OK,
-            MessageBoxImage.Error);
-
-        // The fail-fast skips OnExit, so the icon is taken down here; it is cosmetic at this
-        // point, and an error taking it down must not get in the way of the fail-fast itself.
+        // Out of reach before the dialog, not after it (ADR 0096). With the icon still in the
+        // tray its menu worked under the dialog: Exit ran Shutdown there and was followed, on
+        // OK, by the fail-fast and a restart of the copy the user had just exited; Save in
+        // Settings wrote the registry and failed to apply, the coordinator being disposed. A
+        // Settings window that was already open saves the same way, so it goes too, and About
+        // with it. The fail-fast skips OnExit, so the icon has to be taken down here in any
+        // case. Each in its own guard: an error taking one of them down must not keep the
+        // dialog or the fail-fast from happening.
         try
         {
             _tray?.Dispose();
@@ -485,6 +487,28 @@ public partial class App : WpfApplication
         catch (Exception)
         {
         }
+
+        try
+        {
+            _settingsWindow?.Close();
+        }
+        catch (Exception)
+        {
+        }
+
+        try
+        {
+            _aboutWindow?.Close();
+        }
+        catch (Exception)
+        {
+        }
+
+        MessageBox.Show(
+            text,
+            VersionInfo.Name + " stopped",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
 
         // Not Shutdown(): WPF's shutdown path loads assemblies, and on 2026-10-26 it was the
         // second failure after the first, inside this very handler. A fail-fast needs nothing,

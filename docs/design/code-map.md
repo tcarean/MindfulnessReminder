@@ -95,8 +95,9 @@
   decides anything, which is why none of it is unit-tested.
   - `App.xaml.cs` — composition root. `ShutdownMode` is `OnExplicitShutdown`; there is no
     main window. Also holds the single-instance mutex, the restart registration right after
-    it, the crash dialog (`CrashReport.Format`, then the tray icon hidden, then
-    `Environment.FailFast`, never `Shutdown`: ADR 0072), the `--restarted` balloon, the
+    it, the crash handler (the tray icon taken down and Settings and About closed, then the
+    dialog with `CrashReport.Format`, then `Environment.FailFast`, never `Shutdown`: ADR 0072
+    and ADR 0096), the `--restarted` balloon, the
     decision log (created right after the mutex with the folder `LogFolder` names under
     `%LOCALAPPDATA%`, its first line written after the restart registration, handed to the
     store, the coordinator and the registrar, and given the crash text before the dialog:
