@@ -154,8 +154,8 @@ The workflow in `.claude/rules/process.md` applies. Mindfulness Reminder adds:
   start, which from a worktree build repairs the auto-start entry to that build (R-006), so it
   is listed for the owner to look at in their own copy after the merge (ADR 0042). That copy
   is refreshed in three steps: **Exit** in the tray menu, `scripts/release.ps1 -Build` in the
-  main checkout, then start `artifacts/<version>/MindfulnessReminder.exe` (ADR 0078); a copy
-  run there loses its `Logs` at the next `-Build`, so the owner runs one copied out (ADR 0097).
+  main checkout, then copy `artifacts/<version>/` out of `artifacts/` and start the executable
+  there, where the next `-Build` cannot empty its `Logs` (ADR 0078, ADR 0097).
 - A release is tagged `vX.Y.Z`, the name `scripts/release.ps1` prints; it publishes the
   application framework-dependent, with an x64 executable (ADR 0080), into
   `artifacts/X.Y.Z/`, where the app runs from, and zips that folder into

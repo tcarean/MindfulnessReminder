@@ -22,10 +22,14 @@ the mutex is free opens the same file. `--preview`, `--detect` and a second copy
 
 1. `ResolveFolder` takes `Logs` beside the executable when `CanWrite` passes there: it creates
    the folder, a probe file `MindfulnessReminder.probe-<pid>-<guid>.tmp` opened with
-   `DeleteOnClose`, and opens for appending the file the log goes on in (`NewestLog`: the
-   highest-numbered `MindfulnessReminder_<NN>.log`, else `MindfulnessReminder.log`), with the
-   share mode a reader leaves. Without the append probe a read-only or locked newest file would
-   pass and NLog would drop every line in silence; FlatCheck's review found that. Otherwise it
+   `DeleteOnClose`, and opens for appending each file the log may go on in, with the share mode
+   a reader leaves: `MindfulnessReminder.log` when it exists, and the newest file of the
+   rolling (`NewestLog`: the highest-numbered `MindfulnessReminder_<NN>.log`, else the plain
+   one). NLog 6.2.2 goes on in the plain file while it exists below the limit, whatever rolled
+   files there are, and in the newest rolled one otherwise; the probe asks both rather than
+   repeat that rule (the review of the branch showed a read-only plain file passing a probe of
+   the rolled file alone). Without the append probe a read-only or locked file would pass and
+   NLog would drop every line in silence; FlatCheck's review found that. Otherwise it
    takes `%LOCALAPPDATA%\MindfulnessReminder\Logs` after the same probe, and returns it even when
    that probe fails too (NLog then drops the lines). A folder that is not a full path is never
    used, so an empty `%LOCALAPPDATA%` leaves the log with nowhere to write, not in the working
@@ -47,7 +51,15 @@ the mutex is free opens the same file. `--preview`, `--detect` and a second copy
 
 ## The file
 
-One `FileTarget`, the plain one: the mutex keeps a second writer away. Its file name is a literal
+One `FileTarget`, the plain one. A file never has two writers: the mutex allows one tray copy
+per Windows session (`Local\`), and a copy in a second session started from the same folder
+finds the file held, since the target opens it with `FileShare.Read | FileShare.Delete`; its
+append probe fails and it writes into its own `%LOCALAPPDATA%` (measured by the review of the
+branch on 2026-11-27: the holder stayed beside the executable, the second copy fell back, no line
+lost or mixed). Two copies would meet in one file only if both passed the probe before either
+wrote its first line, and the share mode would then refuse the second its lines (reasoned, not
+measured). A reader that opens the file for reading and shares writes can read it while the copy
+runs; which editors do was not looked at. Its file name is a literal
 layout, so no path is ever parsed as one. Kept open, flushed on every line (a fail-fast loses
 none), UTF-8 built with `new UTF8Encoding(false)`, which writes no byte order mark and puts
 U+FFFD where a half surrogate pair has no form (ADR 0088). Rule: every logger from `Info` to
@@ -67,7 +79,10 @@ of `Periodic reminder shown: Ground yourself`. The tests run the rolling with a 
 
 `LineLayout`: `${event-properties:item=stamp}`, the level in capitals padded to five
 (`INFO `, `FATAL`), `[${processid}:${threadid}]`, `${logger}`, `${message}`, and with an
-exception `${newline}${exception:format=ToString}`. The first line the measuring program wrote:
+exception `${newline}${exception:format=ToString:flattenException=false}`: NLog's default
+flattens an `AggregateException`, writing its one inner exception in its place, or a copy with no
+stack, and the wrapper's type and frames would be lost (the review of the branch; pinned by
+`R114_An_aggregate_exception_is_written_whole_with_its_own_stack`). The first line the measuring program wrote:
 `2026-11-27 21:25:53.1934 +02:00 INFO  [47932:1] Coordinator Periodic reminder shown: Ground yourself`.
 
 The stamp is rendered in Core and not by NLog's `${longdate}` or `${date:format=...zzz}`: NLog's
@@ -81,8 +96,8 @@ offset of its instant, and `Stamp` is a pure function the tests pin at both offs
 
 A copy begins at its `Process Started ...` line, which names the folder, and ends at
 `Process Exited after <N> min`, or at a `FATAL` line with the stack under it. Two copies never
-write at once, but a copy Windows restarted follows the one that crashed: the process id tells
-them apart. The old `log.txt` and `log.1.txt` of ADR 0073 stay in `%LOCALAPPDATA%\MindfulnessReminder\`,
+write one file at once (above), but a copy Windows restarted follows the one that crashed: the
+process id tells them apart. The old `log.txt` and `log.1.txt` of ADR 0073 stay in `%LOCALAPPDATA%\MindfulnessReminder\`,
 untouched; a copy run from `artifacts/<version>/` loses its `Logs` at the next
 `release.ps1 -Build` of that version, which empties the folder (ADR 0078).
 

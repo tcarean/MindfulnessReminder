@@ -9,8 +9,9 @@
     <!-- The decision log, MindfulnessReminder.log in Logs beside the executable (R-110 to
          R-115, ADR 0097): configured in code by LogSetup, a size-rolled text file, five kept.
          BSD-3-Clause, purely managed. The owner asked for NLog by name on 2026-11-27, as
-         FlatCheck uses it. Its plain file target alone: the tray copy is the only process that
-         writes, so NLog.Targets.AtomicFile has no second writer to guard against. -->
+         FlatCheck uses it. Its plain file target alone: one tray copy per Windows session, and
+         a copy in another session finds the file held open and writes into its own folder, so
+         NLog.Targets.AtomicFile has no second writer to guard against. -->
     <PackageVersion Include="NLog" Version="6.2.2" />
   </ItemGroup>
   <ItemGroup>

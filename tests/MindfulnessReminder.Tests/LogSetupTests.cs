@@ -256,6 +256,10 @@ public sealed class LogSetupTests : IDisposable
         Assert.Equal(files[^1], LogSetup.NewestLog(BesideLogs));
     }
 
+    /// <summary>
+    /// A start goes on in the file the last one left, and starts no file of its own: a log that
+    /// opened a new file at every start would keep the history of five starts only.
+    /// </summary>
     [Fact]
     public void R110_A_later_start_goes_on_in_the_newest_rolled_file()
     {
@@ -273,17 +277,26 @@ public sealed class LogSetupTests : IDisposable
         var newest = LogSetup.NewestLog(BesideLogs);
         Assert.NotNull(newest);
         Assert.NotEqual(Path.Combine(BesideLogs, LogSetup.FileName), newest);
+        var filesBefore = KeptFiles();
+        var lengthBefore = new FileInfo(newest).Length;
 
         using (var file = LogSetup.Open(Beside, FallbackRoot, limit))
         {
             file.For(LogSetup.ProcessLogger).Write("after the restart");
         }
 
-        Assert.EndsWith(" after the restart", File.ReadAllLines(LogSetup.NewestLog(BesideLogs)!)[^1]);
+        Assert.Equal(filesBefore, KeptFiles());
+        Assert.True(new FileInfo(newest).Length > lengthBefore, "the newest file did not grow");
+        Assert.EndsWith(" after the restart", File.ReadAllLines(newest)[^1]);
     }
 
+    /// <summary>
+    /// <see cref="LogSetup.NewestLog"/> names the newest file of the rolling. NLog itself goes on
+    /// in the plain file instead while that one is below the limit, so the probe opens both
+    /// (the test below with a read-only plain file).
+    /// </summary>
     [Fact]
-    public void R110_The_file_the_log_goes_on_in_is_the_highest_numbered_one()
+    public void R110_The_newest_file_of_the_rolling_is_the_highest_numbered_one()
     {
         Directory.CreateDirectory(BesideLogs);
         Assert.Null(LogSetup.NewestLog(BesideLogs));
@@ -320,11 +333,13 @@ public sealed class LogSetupTests : IDisposable
     }
 
     /// <summary>
-    /// The folder passes its probe and the file the log would go on in does not: without the
-    /// append probe NLog would drop every line of the session in silence.
+    /// The folder passes its probe and the newest rolled file does not open for appending. The
+    /// plain file is writable and below the limit, so NLog would go on in it; the probe does not
+    /// repeat NLog's choice between the two and asks both to open, so a file NLog may go on in
+    /// never drops the lines of a session in silence.
     /// </summary>
     [Fact]
-    public void R110_When_the_file_the_log_goes_on_in_cannot_be_opened_the_log_falls_back()
+    public void R110_A_read_only_newest_rolled_file_sends_the_log_to_the_fallback()
     {
         Directory.CreateDirectory(BesideLogs);
         File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder.log"), "plain");
@@ -340,6 +355,33 @@ public sealed class LogSetupTests : IDisposable
         }
 
         Assert.Equal("read-only", File.ReadAllText(newest));
+        Assert.EndsWith(" Process fell back", File.ReadAllLines(Path.Combine(FallbackLogs, LogSetup.FileName))[0]);
+    }
+
+    /// <summary>
+    /// The plain file is read-only and below the limit, a newer rolled file is writable: NLog
+    /// goes on in the plain file, which refuses, and every line of the session would be lost
+    /// without a word if the probe looked at the rolled file alone (the review of the branch,
+    /// 2026-11-27).
+    /// </summary>
+    [Fact]
+    public void R110_A_read_only_plain_file_beside_newer_rolled_files_sends_the_log_to_the_fallback()
+    {
+        Directory.CreateDirectory(BesideLogs);
+        var plain = Path.Combine(BesideLogs, "MindfulnessReminder.log");
+        File.WriteAllText(plain, "read-only plain");
+        File.SetAttributes(plain, FileAttributes.ReadOnly);
+        File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_03.log"), "writable");
+
+        using (var file = LogSetup.Open(Beside, FallbackRoot))
+        {
+            Assert.True(file.FellBack);
+            Assert.Equal(FallbackLogs, file.Folder);
+            file.For(LogSetup.ProcessLogger).Write("fell back");
+        }
+
+        Assert.Equal("read-only plain", File.ReadAllText(plain));
+        Assert.Equal("writable", File.ReadAllText(Path.Combine(BesideLogs, "MindfulnessReminder_03.log")));
         Assert.EndsWith(" Process fell back", File.ReadAllLines(Path.Combine(FallbackLogs, LogSetup.FileName))[0]);
     }
 
@@ -474,6 +516,52 @@ public sealed class LogSetupTests : IDisposable
         Assert.Equal(exception.ToString() + Environment.NewLine, text[(firstBreak + Environment.NewLine.Length)..]);
         Assert.Contains("   at ", exception.ToString());
         Assert.Contains("inner cause", exception.ToString());
+    }
+
+    /// <summary>
+    /// An exception that a task threw and a wait wrapped is written as its own
+    /// <c>ToString</c> renders it, the wrapper's type and stack included: NLog's exception
+    /// renderer would otherwise write the one inner exception alone, or a flattened copy with
+    /// no stack (the review of the branch, 2026-11-27).
+    /// </summary>
+    /// <param name="inners">How many tasks fail inside the wait.</param>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void R114_An_aggregate_exception_is_written_whole_with_its_own_stack(int inners)
+    {
+        var exception = ThrownAggregate(inners);
+        Directory.CreateDirectory(Beside);
+
+        using (var file = LogSetup.Open(Beside, FallbackRoot))
+        {
+            file.For(LogSetup.ProcessLogger).Fatal("Crashed: a wait failed", exception);
+        }
+
+        var text = File.ReadAllText(Path.Combine(BesideLogs, LogSetup.FileName));
+        var firstBreak = text.IndexOf(Environment.NewLine, StringComparison.Ordinal);
+
+        Assert.Equal(exception.ToString() + Environment.NewLine, text[(firstBreak + Environment.NewLine.Length)..]);
+        Assert.StartsWith("System.AggregateException", text[(firstBreak + Environment.NewLine.Length)..]);
+    }
+
+    /// <summary>An <see cref="AggregateException"/> from a wait on tasks that failed.</summary>
+    private static AggregateException ThrownAggregate(int inners)
+    {
+        var tasks = Enumerable.Range(0, inners)
+            .Select(i => Task.Run(new Action(() => throw new InvalidOperationException("inside task " + i.ToString(CultureInfo.InvariantCulture)))))
+            .ToArray();
+
+        try
+        {
+            Task.WaitAll(tasks);
+        }
+        catch (AggregateException e)
+        {
+            return e;
+        }
+
+        throw new InvalidOperationException("the tasks did not fail");
     }
 
     /// <summary>The five files left in the folder, the oldest first: the plain one, then by number.</summary>

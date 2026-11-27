@@ -27,14 +27,19 @@ answers Q12 of the second review (the hour repeated in autumn). NLog alone, with
 
 - **The package.** Core references NLog 6.2.2 (BSD-3-Clause, purely managed), the one package of
   Core and the App. Its notice ships as `THIRD-PARTY-NOTICES.md` next to the executable (R-094).
-  No `NLog.Targets.AtomicFile`: the tray copy is the only process that writes (the mutex of
-  R-002; `--preview` and `--detect` write nothing), so the plain file target never has a second
-  writer to lose lines to.
+  No `NLog.Targets.AtomicFile`: one file never has two writers. `--preview` and `--detect` write
+  nothing, the mutex of R-002 allows one tray copy per Windows session, and a copy in a second
+  session started from the same folder finds the file held open (NLog opens it with
+  `FileShare.Read | FileShare.Delete`, measured by the review of the branch), fails the probe and
+  writes into its own `%LOCALAPPDATA%`. Only two copies that both passed the probe before either
+  wrote its first line would meet in one file, and the share mode would then refuse the second
+  its lines (reasoned, not measured).
 - **Where.** `MindfulnessReminder.log` in `Logs` beside the executable, or in
   `%LOCALAPPDATA%\MindfulnessReminder\Logs\` when a probe finds that folder cannot be written
-  (FlatCheck's probe: the folder, a file deleted on close, the file the log goes on in opened for
-  appending). Nothing is written when neither can be named; never into the working or the
-  temporary folder.
+  (FlatCheck's probe: the folder, a file deleted on close, and each file the log may go on in
+  opened for appending: the plain one and the newest rolled one, since NLog goes on in the plain
+  one while it is below the limit). Nothing is written when neither can be named; never into
+  the working or the temporary folder.
 - **The files.** NLog's own rolling, as FlatCheck measured it: past 1 MiB the log goes on in
   `MindfulnessReminder_01.log`, `_02`, and so on, five files kept, `MaxArchiveFiles` counting the
   one being written. Kept open, flushed on every line, UTF-8 without a byte order mark, U+FFFD
@@ -62,7 +67,8 @@ answers Q12 of the second review (the hour repeated in autumn). NLog alone, with
   scripts do not change. As they are, a build can never put a log into the zip: the script stops
   while a program runs from the folder and empties it before publishing.
 - **`NLog.Targets.AtomicFile`, as FlatCheck.** It guards two processes writing one file at once,
-  which FlatCheck's two windows do and this application never does.
+  which FlatCheck's two windows do; here a second copy, in another session, is turned away by the
+  probe and writes a file of its own.
 - **NLog's `${longdate}` with `zzz`.** NLog's time source caches `DateTime.Now`; whether the
   offset of a cached local time is right in the repeated autumn hour depends on a flag the
   runtime keeps inside `DateTime`. A `DateTimeOffset` carries its offset, and `Stamp` is a pure

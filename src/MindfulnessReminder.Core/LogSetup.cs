@@ -72,11 +72,13 @@ public static class LogSetup
     /// <summary>
     /// One line per event: the stamp, the level in capitals padded to five, the process and
     /// thread ids, the logger, the text; an exception follows on the next lines as
-    /// <see cref="Exception.ToString"/> renders it (R-110, R-114).
+    /// <see cref="Exception.ToString"/> renders it (R-110, R-114). <c>flattenException=false</c>:
+    /// NLog's default writes the one inner exception of an <see cref="AggregateException"/> in
+    /// its place, or a flattened copy with no stack, and the wrapper's own lines are lost.
     /// </summary>
     public const string LineLayout =
         "${event-properties:item=" + StampProperty + "} ${level:uppercase=true:padding=-5} [${processid}:${threadid}] ${logger} ${message}"
-        + "${onexception:inner=${newline}${exception:format=ToString}}";
+        + "${onexception:inner=${newline}${exception:format=ToString:flattenException=false}}";
 
     /// <summary>
     /// Opens the log: decides the folder (<see cref="ResolveFolder"/>) and configures a
@@ -158,9 +160,10 @@ public static class LogSetup
     }
 
     /// <summary>
-    /// The file the log goes on in at its next write, by NLog's own rolling: the
-    /// highest-numbered <c>MindfulnessReminder_&lt;NN&gt;.log</c> when the log has rolled, else
-    /// <see cref="FileName"/>.
+    /// The newest file of the rolling: the highest-numbered <c>MindfulnessReminder_&lt;NN&gt;.log</c>
+    /// when the log has rolled, else <see cref="FileName"/>. NLog goes on in this one, or in
+    /// <see cref="FileName"/> while that one exists below the limit, so <see cref="CanWrite"/>
+    /// opens both.
     /// </summary>
     /// <param name="folder">The log folder; must exist.</param>
     /// <returns>The file's full path, or <c>null</c> when the folder has no log file yet.</returns>
@@ -206,9 +209,10 @@ public static class LogSetup
     {
         var config = new LoggingConfiguration(factory) { DefaultCultureInfo = CultureInfo.InvariantCulture };
 
-        // The plain target: the tray copy is the one process that writes (the mutex; --preview
-        // and --detect write nothing), so the atomic target FlatCheck needs for its two windows
-        // has no second writer to guard against (ADR 0097).
+        // The plain target: --preview and --detect write nothing, the mutex allows one tray copy
+        // per session, and a copy in another session finds this file held open (the target
+        // shares it for reading alone), fails CanWrite and falls back, so the atomic target
+        // FlatCheck needs for its two windows has no second writer to guard against (ADR 0097).
         var file = new FileTarget("file")
         {
             // A literal: a path is never parsed as a layout, whatever it holds.
@@ -229,11 +233,15 @@ public static class LogSetup
 
     /// <summary>
     /// Creates <paramref name="folder"/>, a probe file in it, deleted when closed, and opens for
-    /// appending the file the log goes on in, when there is one: a read-only or locked newest
-    /// file would pass the folder's probe and lose every line in silence.
+    /// appending each file the log may go on in: <see cref="FileName"/> when it exists, and the
+    /// newest file of the rolling (<see cref="NewestLog"/>). A read-only or locked one would pass
+    /// the folder's probe and lose every line in silence. NLog chooses between the two by the
+    /// plain file's size; the probe asks both rather than repeat that rule. A file another copy
+    /// of the application holds open, as one in a second Windows session does, refuses too, so
+    /// that copy falls back to its own folder instead of losing its lines (ADR 0097).
     /// </summary>
     /// <param name="folder">The folder to check.</param>
-    /// <returns><c>true</c> when the folder, the probe and the newest file can all be written.</returns>
+    /// <returns><c>true</c> when the folder, the probe and each file the log may go on in can all be written.</returns>
     private static bool CanWrite(string folder)
     {
         try
@@ -246,9 +254,12 @@ public static class LogSetup
             {
             }
 
-            if (NewestLog(folder) is { } newest)
+            var plain = Path.Combine(folder, FileName);
+            var candidates = new[] { File.Exists(plain) ? plain : null, NewestLog(folder) };
+
+            foreach (var file in candidates.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                using (new FileStream(newest, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+                using (new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
                 {
                 }
             }

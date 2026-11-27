@@ -130,3 +130,39 @@ Assumptions (stated, not asked; each is FlatCheck's choice where it has one):
 - Left for the owner (a tray start from the worktree would repair auto-start, R-006): after the
   merge, a copy run from outside `artifacts\` writes `Logs\MindfulnessReminder.log` beside it,
   the first line with the folder, `INFO` lines with the offset, and `Exited after N min` on Exit.
+
+## The reviews of the branch
+
+The owner asked on 2026-11-27 for a review by an Opus subagent at maximum effort once the work
+was done, then a review of the fixes alone after each round of fixes, until a round finds no
+bug or six rounds have run.
+
+### Round 1, of `d7d149c` (the whole change)
+
+No high-severity defect. The reviewer ran its experiments in a copy outside the repository
+(525 tests green there, a locked-mode restore, a publish with `NLog.dll` and
+`THIRD-PARTY-NOTICES.md`), and found sound: no `NLog.config` is read, braces are kept, a logger
+after its factory is disposed writes nothing, the rolling keeps five files, the `FATAL` line
+and the stack survive a fail-fast and a worker-thread crash, the order of `OnExit`, no exception
+escapes, and the notice matches NLog's `LICENSE.txt` at 6.2.2. Five findings, each checked here:
+
+1. `${exception:format=ToString}` flattens an `AggregateException` (NLog's `flattenException`
+   is on by default): one inner exception is written in its place, several as a copy with no
+   stack, against R-114. Not reachable today (no task in `src/`). Fixed:
+   `flattenException=false`; `R114_An_aggregate_exception_is_written_whole_with_its_own_stack`,
+   red for one and two inner exceptions before the fix (`Expected: "System.AggregateException:
+   One or more er"...`, `Actual: "System.InvalidOperationException: inside "...`).
+2. The probe opened the highest-numbered file only, where NLog goes on in the plain file while
+   it exists below the limit: a read-only plain file beside a writable `_03` passed the probe and
+   lost every line. Fixed: the probe opens both. `R110_A_read_only_plain_file_beside_newer_rolled_files_sends_the_log_to_the_fallback`,
+   red before (`Assert.True() Failure`). The two tests whose setups were that state were renamed
+   and their comments say what they show.
+3. `R110_A_later_start_goes_on_in_the_newest_rolled_file` could not catch a new file at every
+   start. Strengthened: the same files before and after, the captured newest file grown. Green
+   before and after: the behaviour was right.
+4. The ADR, `Directory.Packages.props`, `LogSetup.Build` and `logging.md` credited the mutex with
+   keeping a second writer away; the mutex is one per session. What does it is the share mode
+   NLog opens the file with and the probe, which the reviewer measured with two processes (the
+   second fell back, no line lost). The texts and R-110 now say so.
+5. `CLAUDE.md`'s refresh steps still started the copy in `artifacts/<version>/`. Reworded: the
+   copy is made outside `artifacts/` and started there.
