@@ -50,9 +50,21 @@ started, so that an unlock between the two is still heard; when it is true `Star
 schedule as `HandleLock` does, writes `Workstation locked at the start` and leaves the rest to
 the unlock. `SystemEventsSessionMonitor` passes the question on to `WindowsSessionLock`, the one
 call to `WTSQuerySessionInformationW`, which reads the lock flag out of the answer by its offset
-and counts every answer it cannot read as "not locked". `HandleTick` returns at once while the
-schedule is suspended: the timer is stopped behind a lock, and a tick that came all the same
-would otherwise read the input and could show a reminder there
+and counts every answer it cannot read, and a function that cannot be called, as "not locked".
+
+**That unlock is not taken on trust.** Windows reports no unlock at a sign-in, and what it
+reports for a copy started behind a lock was not measured where it matters. So `Start` also
+sets `_startedLocked`, which keeps the timer running whatever the switches (`SyncTimer`), and
+`HandleTick`, which reads and shows nothing while the schedule is suspended, calls
+`AskAfterLockedStart` there: every `DefaultLockedStartRefresh` (10 s, on the wall clock through
+`IsWithin`, like the idle reading of the activity monitor) it asks `IsLocked` again. The
+question is a call into another process, 2 to 30 ms when measured, which is why it is not
+asked on every tick. When the answer is no, `ResumeFromLock` does what an unlock does to the
+countdown and to the measuring of idle, writes `Workstation found unlocked` and shows nothing;
+`HandleUnlock` goes through the same function with its own line, and then on to its reminder.
+An unlock or a lock that is heard clears `_startedLocked`, and the asking ends with it: a lock
+heard then is the lock of the start, so `HandleLock` writes no second line, and `SyncTimer`
+stops the timer as after any lock. After a lock that was heard a tick does nothing at all
 (`R123_A_tick_behind_a_lock_reads_nothing_and_shows_nothing`).
 
 See ADR 0094.

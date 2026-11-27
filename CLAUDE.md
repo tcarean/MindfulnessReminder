@@ -92,6 +92,11 @@ Mindfulness Reminder's own; one that extends a process rule names it.
   `IntervalSchedule` compares a deadline with `IClock.UtcNow`; never a timer armed for the
   interval, never a count of ticks. A lock suspends the schedule and an unlock restarts it in
   full, before the debounce and the already-showing check (ADR 0046 to ADR 0048).
+- **A lock that was there at the start is asked about, and its unlock is not taken on trust.**
+  `Start` reads `ISessionMonitor.IsLocked` after the monitor is started; behind a lock nothing
+  is counted and no input is read, and the timer ticks to ask again every ten seconds until an
+  unlock or a lock is heard or the workstation is found unlocked, which resumes without a
+  reminder. A state that cannot be read is not locked (ADR 0094).
 - **Read the device, not the window title.** A call is the `ConsentStore` capture record;
   full screen is `SHQueryUserNotificationState` mapped in Core, and `QUNS_NOT_PRESENT` must
   not suppress. Do not reintroduce a table of window titles (ADR 0050, ADR 0051).
@@ -159,6 +164,8 @@ edit:
 
 - `IntervalSchedule.cs`, `ReminderCoordinator.cs` or the tick: `docs/design/periodic-reminder.md`
   and ADR 0046 to ADR 0048.
+- `Start`, `ISessionMonitor.IsLocked`, `SystemEventsSessionMonitor`, `WindowsSessionLock`, a
+  start behind a lock: `docs/design/periodic-reminder.md` and ADR 0094.
 - `HandleTick`, `SuppressionPolicy`, `WindowsActivityMonitor`, `--detect`:
   `docs/design/pausing.md` and ADR 0050 to ADR 0054.
 - `ReminderSettings`, `HandleUnlock`, the messages: `docs/design/two-reminders.md` and ADR

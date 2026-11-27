@@ -56,13 +56,27 @@ internal static class WindowsSessionLock
     /// </summary>
     /// <returns>
     /// <c>true</c> when Windows reports the session as locked; <c>false</c> when it reports it
-    /// unlocked, when it does not know the state, and when the call fails (Remote Desktop
-    /// Services not running): a copy that cannot tell behaves as one started unlocked.
+    /// unlocked, when it does not know the state, when the call fails (Remote Desktop Services
+    /// not running) and when the function is not there to be called: a copy that cannot tell
+    /// behaves as one started unlocked.
     /// </returns>
     public static bool IsLocked()
     {
-        if (!WTSQuerySessionInformationW(IntPtr.Zero, CurrentSession, SessionInfoEx, out var answer, out var length))
+        IntPtr answer;
+        uint length;
+
+        try
         {
+            if (!WTSQuerySessionInformationW(IntPtr.Zero, CurrentSession, SessionInfoEx, out answer, out length))
+            {
+                return false;
+            }
+        }
+        catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
+        {
+            // A Windows without the library or the function says nothing about the session,
+            // and nothing must come of it: thrown from here, it would end every start in the
+            // crash dialog, since the coordinator asks as it starts.
             return false;
         }
 
