@@ -5,8 +5,8 @@ every workstation unlock, when the user comes back after a while without input, 
 configurable interval while the user works -- unless the user is on a call or in a full-screen
 application, in which case it waits. The three reminders have a switch and a message each, and
 all say "Ground yourself" until changed. .NET 8,
-**zero external dependencies**: WPF for the windows, Windows Forms for the tray icon, its menu
-and `Screen`, both from the WindowsDesktop shared framework (ADR 0041).
+**one package, NLog, for the log** (ADR 0097); everything else is the WindowsDesktop shared
+framework: WPF for the windows, Windows Forms for the tray icon, its menu and `Screen` (ADR 0041).
 
 ## Commands
 
@@ -47,7 +47,7 @@ and `Screen`, both from the WindowsDesktop shared framework (ADR 0041).
 - `src/MindfulnessReminder.Core/` - `net8.0`, no UI dependency: every rule the app has
   (`ReminderCoordinator.cs`, `IntervalSchedule.cs`, `IdleReturnDetector.cs`,
   `ReminderSettings.cs`, `SuppressionPolicy.cs`, `TrayTooltip.cs`, `DetectionLog.cs`, the settings store, auto-start,
-  placement, version and licence) and the seams the adapters fill. All of it unit tested.
+  placement, version, licence, the log) and the seams the adapters fill. All of it unit tested.
 - `src/MindfulnessReminder.App/` - `net8.0-windows`, `WinExe`, the binary is
   `MindfulnessReminder.exe`: the three windows, the tray icon, the dark theme, and one Windows
   API per file behind a Core interface. Nothing here decides anything; none of it is
@@ -79,9 +79,12 @@ and `Screen`, both from the WindowsDesktop shared framework (ADR 0041).
 The process rules are in `.claude/rules/process.md`, loaded with this file. These are
 Mindfulness Reminder's own; one that extends a process rule names it.
 
-- **Zero external dependencies** (extends the rule "Packages"). `NotifyIcon` and
-  everything else come from the shared framework; WPF having no numeric spinner is not a
-  reason to add a package, the settings dialog hand-validates a `TextBox` (ADR 0041).
+- **One package, NLog, configured in code behind `IDecisionLog`** (extends the rule
+  "Packages"). Core references NLog alone, the App nothing; WPF having no numeric spinner is not
+  a reason to add a package (ADR 0041). `LogSetup.Open` alone configures the log, on a
+  `LogFactory` of its own: no `NLog.config`, no `LogManager`, no logger in the coordinator, the
+  store or the registrar; the stamp is `DecisionLog.Stamp`, a text has no parameters. Each
+  package has its section in `THIRD-PARTY-NOTICES.md` (R-094, ADR 0097).
 - **Logic in Core, adapters in App.** If a new rule cannot be tested because it sits in the
   App project, it is in the wrong project; the test project deliberately does not reference
   App, so the build enforces it (ADR 0042).
@@ -151,7 +154,8 @@ The workflow in `.claude/rules/process.md` applies. Mindfulness Reminder adds:
   start, which from a worktree build repairs the auto-start entry to that build (R-006), so it
   is listed for the owner to look at in their own copy after the merge (ADR 0042). That copy
   is refreshed in three steps: **Exit** in the tray menu, `scripts/release.ps1 -Build` in the
-  main checkout, then start `artifacts/<version>/MindfulnessReminder.exe` (ADR 0078).
+  main checkout, then start `artifacts/<version>/MindfulnessReminder.exe` (ADR 0078); a copy
+  run there loses its `Logs` at the next `-Build`, so the owner runs one copied out (ADR 0097).
 - A release is tagged `vX.Y.Z`, the name `scripts/release.ps1` prints; it publishes the
   application framework-dependent, with an x64 executable (ADR 0080), into
   `artifacts/X.Y.Z/`, where the app runs from, and zips that folder into
@@ -176,6 +180,7 @@ edit:
 - Any XAML, a new window: `docs/design/dark-theme.md` and `docs/design/windows.md`, ADR 0060,
   ADR 0064 to ADR 0066.
 - A new setting: `docs/design/settings-storage.md` and ADR 0061.
+- `LogSetup`, `IDecisionLog`, the log in `App`: `docs/design/logging.md`, ADR 0073, ADR 0097.
 - `Version.cs`, `LicenseInfo.cs`, `LicenseHeaderTests`: `docs/design/versioning-and-licence.md`,
   ADR 0043 to ADR 0045.
 - A script or a hook: its header, which says what it does and who calls it, and its tests in

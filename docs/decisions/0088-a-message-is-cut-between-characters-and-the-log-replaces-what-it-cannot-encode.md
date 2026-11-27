@@ -34,6 +34,12 @@ message in the `Crashed:` line, an argument in the `Started` line). The owner an
 
 ## Alternatives rejected
 
+(Restated 2026-11-27: the Decision's "`FileDecisionLog` writes with a `UTF8Encoding` of its
+own" names a writer that is gone; since ADR 0097 NLog's file target writes the log with the
+same encoding, and the decision stands. `R110_A_text_that_cannot_be_encoded_is_written_with_a_replacement_character`
+and `R110_The_file_has_no_byte_order_mark_and_lines_end_in_the_platform_newline`, in
+`LogSetupTests`, guard it.)
+
 - **Counting characters (text elements) instead of units.** The box and the clamp would then
   disagree: the box's `MaxLength` and `IsMessageAcceptable` count units, and R-043 has the
   dialog's checks agree with the clamp.

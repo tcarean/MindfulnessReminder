@@ -8,4 +8,9 @@
     <InternalsVisibleTo Include="MindfulnessReminder.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The decision log's writer (ADR 0097); the one package of Core and the application. -->
+    <PackageReference Include="NLog" />
+  </ItemGroup>
+
 </Project>

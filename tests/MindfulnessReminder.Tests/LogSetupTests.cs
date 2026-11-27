@@ -1,0 +1,509 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Copyright (C) 2026 Tudor Carean
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+using MindfulnessReminder.Core;
+
+namespace MindfulnessReminder.Tests;
+
+/// <summary>
+/// The file half of R-110 and R-114, through the real NLog configuration, on folders of their
+/// own under the temp directory: where the log goes and when it falls back, the line, the
+/// rolling, the encoding, and the failures it swallows. Each test closes its log before it
+/// reads the files, as a process does when it ends.
+/// </summary>
+public sealed class LogSetupTests : IDisposable
+{
+    /// <summary>The length of a stamp, <c>2026-10-26 08:17:09.1234 +02:00</c>.</summary>
+    private const int StampLength = 31;
+
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "MindfulnessReminder.Tests", Guid.NewGuid().ToString("N"));
+
+    /// <summary>The folder of the executable, as App gives it.</summary>
+    private string Beside => Path.Combine(_root, "app");
+
+    /// <summary>The folder Windows names as the local application data, as App gives it.</summary>
+    private string FallbackRoot => Path.Combine(_root, "localappdata");
+
+    private string BesideLogs => Path.Combine(Beside, "Logs");
+
+    private string FallbackLogs => Path.Combine(FallbackRoot, "MindfulnessReminder", "Logs");
+
+    public void Dispose()
+    {
+        if (!Directory.Exists(_root))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        Directory.Delete(_root, recursive: true);
+    }
+
+    private static string LinePattern(string level, string logger, string text)
+        => @"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{4} [+-]\d\d:\d\d " + Regex.Escape(level)
+           + @" \[" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture) + @":\d+\] "
+           + Regex.Escape(logger) + " " + Regex.Escape(text) + "$";
+
+    private void WriteOne(string logger, string text)
+    {
+        Directory.CreateDirectory(Beside);
+        using var file = LogSetup.Open(Beside, FallbackRoot);
+        file.For(logger).Write(text);
+    }
+
+    private string[] BesideLines() => File.ReadAllLines(Path.Combine(BesideLogs, LogSetup.FileName));
+
+    [Fact]
+    public void R110_The_log_goes_into_Logs_beside_the_executable_one_line_per_event_in_the_layout()
+    {
+        Directory.CreateDirectory(Beside);
+
+        using (var file = LogSetup.Open(Beside, FallbackRoot))
+        {
+            Assert.Equal(BesideLogs, file.Folder);
+            Assert.False(file.FellBack);
+            file.For(LogSetup.CoordinatorLogger).Write("Workstation locked");
+        }
+
+        var lines = BesideLines();
+        Assert.Single(lines);
+        Assert.Matches(LinePattern("INFO ", "Coordinator", "Workstation locked"), lines[0]);
+        Assert.False(Directory.Exists(FallbackRoot));
+    }
+
+    [Fact]
+    public void R110_The_names_of_the_folder_the_file_and_the_four_loggers()
+    {
+        Assert.Equal("Logs", LogSetup.FolderName);
+        Assert.Equal("MindfulnessReminder.log", LogSetup.FileName);
+        Assert.Equal("Process", LogSetup.ProcessLogger);
+        Assert.Equal("Coordinator", LogSetup.CoordinatorLogger);
+        Assert.Equal("Settings", LogSetup.SettingsLogger);
+        Assert.Equal("AutoStart", LogSetup.AutoStartLogger);
+    }
+
+    [Fact]
+    public void R110_Each_logger_names_its_own_lines()
+    {
+        Directory.CreateDirectory(Beside);
+
+        using (var file = LogSetup.Open(Beside, FallbackRoot))
+        {
+            file.For(LogSetup.ProcessLogger).Write("one");
+            file.For(LogSetup.CoordinatorLogger).Write("two");
+            file.For(LogSetup.SettingsLogger).Write("three");
+            file.For(LogSetup.AutoStartLogger).Write("four");
+        }
+
+        var lines = BesideLines();
+        Assert.Equal(4, lines.Length);
+        Assert.Matches(LinePattern("INFO ", "Process", "one"), lines[0]);
+        Assert.Matches(LinePattern("INFO ", "Coordinator", "two"), lines[1]);
+        Assert.Matches(LinePattern("INFO ", "Settings", "three"), lines[2]);
+        Assert.Matches(LinePattern("INFO ", "AutoStart", "four"), lines[3]);
+    }
+
+    /// <summary>
+    /// The stamp is the time of the write with the offset in force then: the line's first 31
+    /// characters read back as a time between the moments before and after the write, to the
+    /// tenth of a millisecond the stamp keeps.
+    /// </summary>
+    [Fact]
+    public void R110_The_stamp_is_the_local_time_of_the_write_with_its_offset()
+    {
+        var before = DateTimeOffset.Now;
+        WriteOne(LogSetup.ProcessLogger, "stamped");
+        var after = DateTimeOffset.Now;
+
+        var stamp = DateTimeOffset.ParseExact(
+            BesideLines()[0][..StampLength],
+            "yyyy-MM-dd HH:mm:ss.ffff zzz",
+            CultureInfo.InvariantCulture);
+
+        Assert.InRange(stamp, before.AddMilliseconds(-1), after.AddMilliseconds(1));
+        Assert.Equal(TimeZoneInfo.Local.GetUtcOffset(stamp.UtcDateTime), stamp.Offset);
+    }
+
+    /// <summary>
+    /// A text is logged as it is, never read as a message template: a stored message can hold
+    /// braces, and NLog would otherwise drop them or put a parameter in their place.
+    /// </summary>
+    [Fact]
+    public void R110_A_text_with_braces_is_written_as_given()
+    {
+        const string text = "Settings saved: messages \"{0}\" / \"{name}\" / \"{{x}} {@y}\"";
+
+        WriteOne(LogSetup.SettingsLogger, text);
+
+        Assert.Matches(LinePattern("INFO ", "Settings", text), BesideLines()[0]);
+    }
+
+    [Fact]
+    public void R110_Line_breaks_in_the_text_become_separators_so_an_event_stays_on_one_line()
+    {
+        WriteOne(LogSetup.ProcessLogger, "first\nsecond\r\nthird\rfourth");
+
+        var lines = BesideLines();
+        Assert.Single(lines);
+        Assert.EndsWith(" Process first | second | third | fourth", lines[0]);
+    }
+
+    /// <summary>
+    /// Half a surrogate pair has no UTF-8 form. An exception's message can carry one, and the
+    /// line that reports it is the one most worth having, so it is written with the
+    /// replacement character in that place instead of being lost (ADR 0088).
+    /// </summary>
+    [Fact]
+    public void R110_A_text_that_cannot_be_encoded_is_written_with_a_replacement_character()
+    {
+        WriteOne(LogSetup.ProcessLogger, "a\uD83Db");
+
+        var lines = BesideLines();
+        Assert.Single(lines);
+        Assert.EndsWith(" Process a\uFFFDb", lines[0]);
+    }
+
+    [Fact]
+    public void R110_The_file_has_no_byte_order_mark_and_lines_end_in_the_platform_newline()
+    {
+        Directory.CreateDirectory(Beside);
+        using (var file = LogSetup.Open(Beside, FallbackRoot))
+        {
+            var log = file.For(LogSetup.ProcessLogger);
+            log.Write("first");
+            log.Write("second");
+        }
+
+        var bytes = File.ReadAllBytes(Path.Combine(BesideLogs, LogSetup.FileName));
+        var text = Encoding.UTF8.GetString(bytes);
+
+        Assert.False(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF, "a byte order mark was written");
+        Assert.Equal(2, text.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.EndsWith(" first" + Environment.NewLine, text.Split(Environment.NewLine)[0] + Environment.NewLine);
+        Assert.EndsWith(" second" + Environment.NewLine, text);
+    }
+
+    [Fact]
+    public void R110_A_later_start_goes_on_in_the_same_file()
+    {
+        WriteOne(LogSetup.ProcessLogger, "first copy");
+        WriteOne(LogSetup.ProcessLogger, "second copy");
+
+        var lines = BesideLines();
+        Assert.Equal(2, lines.Length);
+        Assert.EndsWith(" first copy", lines[0]);
+        Assert.EndsWith(" second copy", lines[1]);
+    }
+
+    [Fact]
+    public void R110_The_size_limit_is_1_MiB_and_five_files_are_kept()
+    {
+        Assert.Equal(1_048_576, LogSetup.FileSizeLimit);
+        Assert.Equal(5, LogSetup.FilesKept);
+    }
+
+    /// <summary>
+    /// The rolling with a limit of 4 KB, which runs in a moment: thirteen files' worth of lines,
+    /// five files left, each one line past the limit at most, and every line of those five in
+    /// order, the newest file holding the last. <see cref="LogSetup.FilesKept"/> is the real
+    /// count, the one NLog's <c>MaxArchiveFiles</c> takes.
+    /// </summary>
+    [Fact]
+    public void R110_Past_the_size_limit_the_log_rolls_forward_and_keeps_five_files()
+    {
+        const long limit = 4096;
+        Directory.CreateDirectory(Beside);
+
+        using (var file = LogSetup.Open(Beside, FallbackRoot, limit))
+        {
+            var log = file.For(LogSetup.ProcessLogger);
+            for (var i = 0; i < 200; i++)
+            {
+                log.Write(new string('x', 200) + " " + i.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        var files = KeptFiles();
+        Assert.Equal(LogSetup.FilesKept, files.Count);
+
+        var longestLine = files.SelectMany(File.ReadAllLines).Max(l => Encoding.UTF8.GetByteCount(l + Environment.NewLine));
+        Assert.All(files, f => Assert.InRange(new FileInfo(f).Length, 1, limit + longestLine));
+
+        var numbers = files.SelectMany(File.ReadAllLines).Select(l => int.Parse(l[(l.LastIndexOf(' ') + 1)..], CultureInfo.InvariantCulture)).ToList();
+        Assert.Equal(Enumerable.Range(numbers[0], numbers.Count), numbers);
+        Assert.Equal(199, numbers[^1]);
+        Assert.Equal(files[^1], LogSetup.NewestLog(BesideLogs));
+    }
+
+    [Fact]
+    public void R110_A_later_start_goes_on_in_the_newest_rolled_file()
+    {
+        const long limit = 4096;
+        Directory.CreateDirectory(Beside);
+        using (var file = LogSetup.Open(Beside, FallbackRoot, limit))
+        {
+            var log = file.For(LogSetup.ProcessLogger);
+            for (var i = 0; i < 40; i++)
+            {
+                log.Write(new string('x', 200));
+            }
+        }
+
+        var newest = LogSetup.NewestLog(BesideLogs);
+        Assert.NotNull(newest);
+        Assert.NotEqual(Path.Combine(BesideLogs, LogSetup.FileName), newest);
+
+        using (var file = LogSetup.Open(Beside, FallbackRoot, limit))
+        {
+            file.For(LogSetup.ProcessLogger).Write("after the restart");
+        }
+
+        Assert.EndsWith(" after the restart", File.ReadAllLines(LogSetup.NewestLog(BesideLogs)!)[^1]);
+    }
+
+    [Fact]
+    public void R110_The_file_the_log_goes_on_in_is_the_highest_numbered_one()
+    {
+        Directory.CreateDirectory(BesideLogs);
+        Assert.Null(LogSetup.NewestLog(BesideLogs));
+
+        File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder.log"), "x");
+        Assert.Equal(Path.Combine(BesideLogs, "MindfulnessReminder.log"), LogSetup.NewestLog(BesideLogs));
+
+        File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_02.log"), "x");
+        File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_10.log"), "x");
+        File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_x.log"), "x");
+        File.WriteAllText(Path.Combine(BesideLogs, "Other_99.log"), "x");
+
+        Assert.Equal(Path.Combine(BesideLogs, "MindfulnessReminder_10.log"), LogSetup.NewestLog(BesideLogs));
+    }
+
+    /// <summary>A folder beside the executable that cannot be created: the executable's folder is a file.</summary>
+    [Fact]
+    public void R110_When_Logs_cannot_be_created_beside_the_executable_the_log_falls_back_to_local_app_data()
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Beside, "not a folder");
+
+        using (var file = LogSetup.Open(Beside, FallbackRoot))
+        {
+            Assert.True(file.FellBack);
+            Assert.Equal(FallbackLogs, file.Folder);
+            file.For(LogSetup.ProcessLogger).Write("fell back");
+        }
+
+        var lines = File.ReadAllLines(Path.Combine(FallbackLogs, LogSetup.FileName));
+        Assert.Single(lines);
+        Assert.EndsWith(" Process fell back", lines[0]);
+        Assert.Equal("not a folder", File.ReadAllText(Beside));
+    }
+
+    /// <summary>
+    /// The folder passes its probe and the file the log would go on in does not: without the
+    /// append probe NLog would drop every line of the session in silence.
+    /// </summary>
+    [Fact]
+    public void R110_When_the_file_the_log_goes_on_in_cannot_be_opened_the_log_falls_back()
+    {
+        Directory.CreateDirectory(BesideLogs);
+        File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder.log"), "plain");
+        var newest = Path.Combine(BesideLogs, "MindfulnessReminder_03.log");
+        File.WriteAllText(newest, "read-only");
+        File.SetAttributes(newest, FileAttributes.ReadOnly);
+
+        using (var file = LogSetup.Open(Beside, FallbackRoot))
+        {
+            Assert.True(file.FellBack);
+            Assert.Equal(FallbackLogs, file.Folder);
+            file.For(LogSetup.ProcessLogger).Write("fell back");
+        }
+
+        Assert.Equal("read-only", File.ReadAllText(newest));
+        Assert.EndsWith(" Process fell back", File.ReadAllLines(Path.Combine(FallbackLogs, LogSetup.FileName))[0]);
+    }
+
+    [Fact]
+    public void R110_The_probe_leaves_no_file_behind()
+    {
+        Directory.CreateDirectory(Beside);
+
+        using (LogSetup.Open(Beside, FallbackRoot))
+        {
+        }
+
+        Assert.Empty(Directory.EnumerateFiles(BesideLogs));
+    }
+
+    [Fact]
+    public void R110_When_neither_folder_can_be_written_the_lines_are_lost_and_nothing_throws()
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Beside, "not a folder");
+        File.WriteAllText(FallbackRoot, "not a folder either");
+
+        using (var file = LogSetup.Open(Beside, FallbackRoot))
+        {
+            Assert.True(file.FellBack);
+            file.For(LogSetup.ProcessLogger).Write("lost");
+            file.For(LogSetup.ProcessLogger).Fatal("lost too", new InvalidOperationException("boom"));
+        }
+
+        Assert.Equal("not a folder", File.ReadAllText(Beside));
+        Assert.Equal("not a folder either", File.ReadAllText(FallbackRoot));
+    }
+
+    [Fact]
+    public void R110_When_local_app_data_cannot_be_named_and_the_folder_beside_cannot_be_written_nothing_is_written()
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Beside, "not a folder");
+        var working = Directory.GetCurrentDirectory();
+
+        using (var file = LogSetup.Open(Beside, string.Empty))
+        {
+            Assert.True(file.FellBack);
+            Assert.Equal(string.Empty, file.Folder);
+            file.For(LogSetup.ProcessLogger).Write("nowhere");
+        }
+
+        Assert.False(Directory.Exists(Path.Combine(working, "Logs")));
+        Assert.False(Directory.Exists(Path.Combine(working, "MindfulnessReminder")));
+        Assert.False(Directory.Exists(Path.Combine(Path.GetTempPath(), "MindfulnessReminder", "Logs")));
+    }
+
+    /// <summary>
+    /// A folder that is not a full path would be read against the working folder; neither the
+    /// executable's folder nor the fallback is ever taken from one.
+    /// </summary>
+    [Fact]
+    public void R110_A_folder_that_is_not_a_full_path_is_never_written_into()
+    {
+        Directory.CreateDirectory(FallbackRoot);
+
+        using (var file = LogSetup.Open("relative-app", FallbackRoot))
+        {
+            Assert.True(file.FellBack);
+            Assert.Equal(FallbackLogs, file.Folder);
+        }
+
+        using (var file = LogSetup.Open(string.Empty, "relative-root"))
+        {
+            Assert.True(file.FellBack);
+            Assert.Equal(string.Empty, file.Folder);
+            file.For(LogSetup.ProcessLogger).Write("nowhere");
+        }
+
+        var working = Directory.GetCurrentDirectory();
+        Assert.False(Directory.Exists(Path.Combine(working, "relative-app")));
+        Assert.False(Directory.Exists(Path.Combine(working, "relative-root")));
+        Assert.False(Directory.Exists(Path.Combine(working, "Logs")));
+    }
+
+    [Fact]
+    public void R110_A_write_after_the_log_is_closed_is_dropped_and_throws_nothing()
+    {
+        Directory.CreateDirectory(Beside);
+        var file = LogSetup.Open(Beside, FallbackRoot);
+        var log = file.For(LogSetup.ProcessLogger);
+        log.Write("before");
+        file.Dispose();
+
+        log.Write("after");
+        file.For(LogSetup.ProcessLogger).Write("after, through a new logger");
+        file.Dispose();
+
+        var lines = BesideLines();
+        Assert.Single(lines);
+        Assert.EndsWith(" before", lines[0]);
+    }
+
+    [Fact]
+    public void R110_A_null_folder_logger_or_text_is_refused()
+    {
+        Directory.CreateDirectory(Beside);
+        Assert.Throws<ArgumentNullException>(() => LogSetup.Open(null!, FallbackRoot));
+        Assert.Throws<ArgumentNullException>(() => LogSetup.Open(Beside, null!));
+
+        using var file = LogSetup.Open(Beside, FallbackRoot);
+        Assert.Throws<ArgumentNullException>(() => file.For(null!));
+        Assert.Throws<ArgumentNullException>(() => file.For(LogSetup.ProcessLogger).Write(null!));
+        Assert.Throws<ArgumentNullException>(() => file.For(LogSetup.ProcessLogger).Fatal(null!, new InvalidOperationException()));
+        Assert.Throws<ArgumentNullException>(() => file.For(LogSetup.ProcessLogger).Fatal("text", null!));
+    }
+
+    /// <summary>
+    /// The crash: the folded text at <c>FATAL</c>, then the exception as its own
+    /// <c>ToString</c> renders it, stack and inner exception included, on the lines below.
+    /// </summary>
+    [Fact]
+    public void R114_A_fatal_line_carries_the_exception_below_it()
+    {
+        var exception = Thrown();
+        Directory.CreateDirectory(Beside);
+
+        using (var file = LogSetup.Open(Beside, FallbackRoot))
+        {
+            file.For(LogSetup.ProcessLogger).Fatal("Crashed: boom\n\nMindfulness Reminder 1.4.0", exception);
+        }
+
+        var text = File.ReadAllText(Path.Combine(BesideLogs, LogSetup.FileName));
+        var firstBreak = text.IndexOf(Environment.NewLine, StringComparison.Ordinal);
+
+        Assert.Matches(LinePattern("FATAL", "Process", "Crashed: boom |  | Mindfulness Reminder 1.4.0"), text[..firstBreak]);
+        Assert.Equal(exception.ToString() + Environment.NewLine, text[(firstBreak + Environment.NewLine.Length)..]);
+        Assert.Contains("   at ", exception.ToString());
+        Assert.Contains("inner cause", exception.ToString());
+    }
+
+    /// <summary>The five files left in the folder, the oldest first: the plain one, then by number.</summary>
+    private List<string> KeptFiles()
+        => Directory.GetFiles(BesideLogs, "MindfulnessReminder*.log")
+            .OrderBy(f =>
+            {
+                var stem = Path.GetFileNameWithoutExtension(f);
+                var underscore = stem.LastIndexOf('_');
+                return underscore < 0 ? 0 : int.Parse(stem[(underscore + 1)..], CultureInfo.InvariantCulture);
+            })
+            .ToList();
+
+    /// <summary>An exception with a stack and an inner exception, as a crash would carry.</summary>
+    private static Exception Thrown()
+    {
+        try
+        {
+            try
+            {
+                throw new FormatException("inner cause");
+            }
+            catch (FormatException inner)
+            {
+                throw new InvalidOperationException("boom", inner);
+            }
+        }
+        catch (InvalidOperationException e)
+        {
+            return e;
+        }
+    }
+}

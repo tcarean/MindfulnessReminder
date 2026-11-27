@@ -1,0 +1,132 @@
+# Log with NLog into a Logs folder beside the executable
+
+Saved with the task as `docs/plans/2026-11-27-log-with-nlog-into-a-logs-folder-beside-the-executable.md`.
+Branch `claude/Log-with-NLog-into-a-Logs-folder-beside-the-executable`, in
+`.claude/worktrees/Log-with-NLog-into-a-Logs-folder-beside-the-executable`.
+
+## Context
+
+The owner asked on 2026-11-27 for the log to go into a subfolder named `Logs`, written with
+NLog as FlatCheck does (`E:\Photografie\Code\FlatCheck`, ADR 0070 there, `LogSetup.cs`,
+`docs/design/logging.md`). Today the decision log is `log.txt` + `log.1.txt` (256 KB, one
+rotation) in `%LOCALAPPDATA%\MindfulnessReminder\`, written by `FileDecisionLog` (Core), lines
+`yyyy-MM-dd HH:mm:ss  text` (R-110 to R-114, ADR 0073). The project takes no package in Core or
+App (ADR 0041); the owner's request is the "asking" the rule "Packages" needs, and a new ADR
+supersedes that part.
+
+The owner's answers (2026-11-27):
+
+1. **Folder:** `Logs` beside the executable, as FlatCheck; the fallback, as FlatCheck's, is
+   `%LOCALAPPDATA%\MindfulnessReminder\Logs` when that folder cannot be written. The owner was
+   told that `release.ps1 -Build` empties `artifacts\X.Y.Z\` and the log with it, and will no
+   longer run the copy from there. **No change to the release scripts.**
+2. **Line:** FlatCheck's layout plus the UTC offset on every line:
+   `2026-11-27 10:33:06.1234 +02:00 INFO  [12345:1] Coordinator Periodic reminder shown: Ground yourself`
+   (this answers Q12 of the second review).
+3. **Packages:** NLog 6.2.2 alone, its plain file target (one writer at a time: the mutex;
+   `--preview` and `--detect` write nothing). No `NLog.Targets.AtomicFile`.
+4. **Crash:** the `Crashed:` line at `FATAL`, `Exception.ToString()` (stack included) below it.
+
+Assumptions (stated, not asked; each is FlatCheck's choice where it has one):
+
+- Files: `MindfulnessReminder.log`, rolled by NLog past 1 MiB to `MindfulnessReminder_01.log`,
+  `_02`..., at most 5 files kept (FlatCheck's measured `MaxArchiveFiles` = 5). Kept open,
+  auto-flush, UTF-8 without BOM, a lone surrogate written as U+FFFD (R-110 keeps it).
+- Configured in code, no `NLog.config`, on a private `LogFactory` whose configuration is set
+  before any logger exists (so a stray `NLog.config` is never loaded).
+- The seam stays `IDecisionLog`; every text of R-111 to R-113 stays word for word. All lines are
+  `INFO` except the crash's `FATAL`. Logger names: `Process` (start, exit, crash),
+  `Coordinator`, `Settings` (store and `SettingsCommit`), `AutoStart` (`StartupRegistrar`).
+- Text is still folded to one line (` | `); the stamp is rendered in Core from
+  `DateTimeOffset.Now` (unambiguous in the repeated autumn hour), passed as an event property.
+- As FlatCheck: the start line names the log folder (and says when it is the fallback); a last
+  line `Exited after <N> min` on a clean exit; an exception on another thread
+  (`AppDomain.UnhandledException`) is logged at `FATAL` too.
+- When the folder beside the executable cannot be written and Windows cannot name
+  `%LOCALAPPDATA%`, nothing is written (as today: never the working or temp folder).
+- The old `log.txt` / `log.1.txt` are left where they are, untouched.
+- NLog's BSD-3-Clause notice ships as `THIRD-PARTY-NOTICES.md` next to the exe, like `LICENSE`;
+  About is unchanged.
+
+## Steps
+
+1. **Worktree and plan.** `git worktree add .claude/worktrees/<Task> -b claude/<Task> main`;
+   this plan into `docs/plans/`.
+2. **Requirements** (`docs/requirements.md`): rewrite R-110 (folder, fallback, probe, file names,
+   rolling, layout, encoding, swallow rule, logger names); R-111 adds `; log folder: <path>` and
+   the fallback note; R-114 the `FATAL` line with the stack, and the other-thread exception; new
+   R-115 the exit line; new R-094 `THIRD-PARTY-NOTICES.md` copied next to the exe, one section
+   per package Core or App references.
+3. **ADR 0097** "The decision log with NLog, in Logs beside the executable": supersedes 0041 in
+   part (no package in Core or App) and 0073 in part (the file, its folder, its line, its
+   writer); their Status lines say so (ADR 0024). Check 0076 and 0088 for sentences that name
+   `log.txt`/`FileDecisionLog` (dated note if inside a Decision).
+4. **Package.** `Directory.Packages.props`: `NLog` 6.2.2 with its "why"; `PackageReference` in
+   `src/MindfulnessReminder.Core/MindfulnessReminder.Core.csproj`; lock files of Core, App and
+   Tests updated by restore and committed.
+5. **Tests first** (red, then green), in `tests/MindfulnessReminder.Tests/`:
+   - `LogSetupTests.cs` (replaces `FileDecisionLogTests.cs`), each on a temp folder: first write
+     creates `Logs` and one line matching the layout (offset, level, `[pid:tid]`, logger); a
+     message with `{0}` / `{name}` written as is; line breaks folded; no BOM; lone surrogate ->
+     U+FFFD; rolling at the limit keeps exactly 5 files (size limit injectable for speed, the
+     constants pinned separately: 1 MiB, 5); fallback when the beside folder cannot be created,
+     and when the newest log there is read-only; both unwritable -> nothing thrown; empty
+     fallback root -> nothing written; `FATAL` line followed by the exception's `ToString()`;
+     the next process (a second factory on the same folder after the first is closed) appends.
+   - `DecisionLogTests.cs`: `FormatLine` tests become `Fold` and `Stamp` tests
+     (`2026-10-25 02:30:00.0000 +03:00` and the same wall time at `+02:00`); `Started` with the
+     folder and the fallback note; `Exited`.
+   - `LicenseHeaderTests.cs` (or a new `ThirdPartyTests.cs`): `THIRD-PARTY-NOTICES.md` item in
+     the App csproj with `CopyToOutputDirectory="PreserveNewest"`; every `PackageReference` of
+     Core and App has a `## <name>` section.
+   - `FakeDecisionLog.cs` gains the crash member.
+6. **Code.**
+   - Core `Logging/LogSetup.cs` (port of FlatCheck's, cut to this app): `FolderName = "Logs"`,
+     `FileName`, `FileSizeLimit`, `FilesKept`, `LineLayout`, `ResolveFolder` + `CanWrite` +
+     `NewestLog`, `Build(folder, fileSizeLimit)`, `Open(baseDirectory, fallbackRoot)` returning
+     a `DecisionLogFile`.
+   - Core `DecisionLogFile.cs` (`IDisposable`: owns the `LogFactory`, `Folder`, `FellBack`,
+     `For(loggerName)` -> `IDecisionLog`, `Dispose` flushes and shuts down) and
+     `NLogDecisionLog.cs` (an `IDecisionLog` over one `Logger`: `LogEventInfo` with the folded
+     text, the `stamp` property, no parameters).
+   - `IDecisionLog`: add `Fatal(string text, Exception exception)`; `NullDecisionLog` too.
+   - `DecisionLog.cs`: `Fold`, `Stamp`, `Exited`; `Started` takes the folder and the fallback
+     flag; remove `FormatLine`, `MaxBytes`, `ShouldRotate`. Delete `FileDecisionLog.cs`.
+   - App `App.xaml.cs`: `LogFolder()` gone; `_logFile = LogSetup.Open(AppContext.BaseDirectory,
+     LocalApplicationData)`; the four named loggers wired into the store, the registrar, the
+     coordinator; `ReportCrash` writes `Fatal(..., exception)`; `AppDomain.UnhandledException`
+     hooked; `OnExit` writes `Exited` and disposes the log file last.
+   - App csproj: `THIRD-PARTY-NOTICES.md` copied like `LICENSE`. Root `THIRD-PARTY-NOTICES.md`
+     with NLog's role and the BSD-3-Clause text (copied from FlatCheck's notice).
+7. **Docs.** New `docs/design/logging.md` (Covers the logging files and tests; the mechanics,
+   the measured rolling), `docs/design/README.md` index, `docs/design/code-map.md` entries;
+   `CLAUDE.md` (intro, the rule "Zero external dependencies" becomes "One package, NLog",
+   Layout, Read before touching, the refresh steps note that `-Build` empties
+   `artifacts/<version>/` and its `Logs/`); `README.md` (where the log is, that a new build
+   empties the folder and its log, the five files of 1 MB, NLog in the licence section);
+   `CHANGELOG.md` under `[Unreleased]`. The version is the owner's: this warrants a minor bump.
+8. **Gate**: `scripts/verify.ps1` green (no script changes, so no process tests); commit on the
+   branch.
+9. **Review loop** (the owner's word): an `Agent` with `model: opus`, `effort: max`, clean
+   context, reviews the branch's diff against `main` for bugs; I verify each finding, fix the
+   real ones test-first, gate, commit; then a new Opus max review of **the fixes alone**
+   (the diff since the previous review's commit); repeat until a round finds no bug, at most 6
+   rounds. Each round's findings and what became of them go in the plan file, under "The
+   reviews of the branch".
+10. **The second review's file.** Check what this change touches in
+    `docs/reviews/2026-11-27-second-application-code-review.md` and record it there: Q12
+    answered (the offset on every line, ADR 0097); CR-05's "left for the owner" now reads
+    the log in `Logs\MindfulnessReminder.log`; "Found sound" names `FileDecisionLog`, now
+    gone; CR-21 (the code map is updated here); nothing else expected (CR-13's summary texts,
+    CR-04's crash order and Q8 unchanged). Report the result.
+11. **`/wrap-up`**: CHANGELOG, docs, commit, merge proposal.
+
+## Verification
+
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1` green after every
+  commit; the new tests red before the code, green after.
+- `MindfulnessReminder.exe --preview` and `--detect` from the worktree build create no `Logs`
+  folder (they write nothing).
+- Left for the owner (a tray start from the worktree would repair auto-start, R-006): after the
+  merge, a copy run from outside `artifacts\` writes `Logs\MindfulnessReminder.log` beside it,
+  the first line with the folder, `INFO` lines with the offset, and `Exited after N min` on Exit.

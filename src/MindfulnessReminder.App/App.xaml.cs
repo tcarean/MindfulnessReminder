@@ -60,8 +60,20 @@ public partial class App : WpfApplication
     /// </summary>
     private int _crashReported;
 
-    /// <summary>The decision log of the tray copy; <c>null</c> in <c>--preview</c> and <c>--detect</c>.</summary>
-    private FileDecisionLog? _log;
+    /// <summary>
+    /// The decision log of the tray copy, in <c>Logs</c> beside the executable (R-110); <c>null</c>
+    /// in <c>--preview</c> and <c>--detect</c> and in a second copy. Disposed last, in <see cref="OnExit"/>.
+    /// </summary>
+    private DecisionLogFile? _logFile;
+
+    /// <summary>The log's <c>Process</c> logger: the start, the exit and the crashes (R-111, R-114, R-115).</summary>
+    private IDecisionLog? _processLog;
+
+    /// <summary>The log's <c>Settings</c> logger, for the store and a Save (R-113, R-046).</summary>
+    private IDecisionLog? _settingsLog;
+
+    /// <summary>Runs from the start of <see cref="OnStartup"/>, for the exit line (R-115).</summary>
+    private readonly Stopwatch _uptime = new();
 
     /// <summary>
     /// Runs <c>--preview</c> or <c>--detect</c> when one is given; each quits when it is done.
@@ -71,6 +83,7 @@ public partial class App : WpfApplication
     /// <param name="e">The command line, in <see cref="StartupEventArgs.Args"/>.</param>
     protected override void OnStartup(StartupEventArgs e)
     {
+        _uptime.Start();
         base.OnStartup(e);
 
         if (PreviewMessage(e.Args) is { } previewMessage)
@@ -100,16 +113,26 @@ public partial class App : WpfApplication
         // after a crash or a hang once it has run for a minute (R-100, ADR 0072).
         var registration = ApplicationRestart.ShouldRegister(e.Args) ? RestartRegistration.Register() : 0;
 
-        // The log exists from here on: --preview and --detect returned above and write nothing
-        // (R-110). Its first line says what this copy is and what Windows will do for it.
-        _log = new FileDecisionLog(LogFolder());
-        _log.Write(DecisionLog.Started(
+        // The log exists from here on: --preview and --detect returned above and write nothing,
+        // and a second copy has quit (R-110). Its first line says what this copy is, what
+        // Windows will do for it and where the log is.
+        _logFile = LogSetup.Open(AppContext.BaseDirectory, LocalApplicationData());
+        _processLog = _logFile.For(LogSetup.ProcessLogger);
+        _settingsLog = _logFile.For(LogSetup.SettingsLogger);
+        _processLog.Write(DecisionLog.Started(
             VersionInfo.Banner,
             RuntimeInformation.FrameworkDescription,
             e.Args,
-            registration));
+            registration,
+            _logFile.Folder,
+            _logFile.FellBack));
 
         DispatcherUnhandledException += OnDispatcherUnhandledException;
+
+        // An exception on another thread reaches neither the dispatcher nor the crash dialog,
+        // and the runtime ends the process after this handler: the log is the one place that
+        // keeps it with its stack, besides the Windows Application log (R-114).
+        AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
 
         // The tray menu is Windows Forms, whose window procedure catches an error in a menu
         // action and would show its own dialog; this sends it to the same one as the rest.
@@ -126,7 +149,7 @@ public partial class App : WpfApplication
         var registry = new WindowsRegistryStore();
         var autoStart = new RegistryAutoStartManager(registry, AutoStartValueName, ResolveExecutablePath());
 
-        _settingsStore = new RegistrySettingsStore(registry, _log);
+        _settingsStore = new RegistrySettingsStore(registry, _settingsLog);
 
         _tray = new TrayIconHost(autoStart);
         _tray.ExitRequested += (_, _) => Shutdown();
@@ -139,12 +162,12 @@ public partial class App : WpfApplication
             new DispatcherPeriodicTimer(Dispatcher, ReminderCoordinator.DefaultTickInterval),
             _settingsStore.Load(),
             new WindowsActivityMonitor(),
-            log: _log,
+            log: _logFile.For(LogSetup.CoordinatorLogger),
             input: new WindowsLastInputSource());
         _coordinator.CountdownChanged += (_, _) => UpdateTooltip();
         _coordinator.Start();
 
-        if (new StartupRegistrar(registry, autoStart, _log).EnsureRegisteredOnFirstRun())
+        if (new StartupRegistrar(registry, autoStart, _logFile.For(LogSetup.AutoStartLogger)).EnsureRegisteredOnFirstRun())
         {
             _tray.ShowBalloon(
                 VersionInfo.Name,
@@ -334,7 +357,7 @@ public partial class App : WpfApplication
         // the window open to say so instead of ending the application (R-046).
         var window = new SettingsWindow(
             coordinator.Settings,
-            settings => SettingsCommit.TrySaveAndApply(store, settings, coordinator.ApplySettings, _log));
+            settings => SettingsCommit.TrySaveAndApply(store, settings, coordinator.ApplySettings, _settingsLog));
 
         window.Closed += (_, _) => _settingsWindow = null;
 
@@ -392,16 +415,36 @@ public partial class App : WpfApplication
     }
 
     /// <summary>
-    /// Names the decision log's folder: <c>MindfulnessReminder</c> under the user's local
-    /// application data (R-110). When Windows cannot name that folder, the result is empty and
-    /// the log writes nowhere, rather than into the working directory.
+    /// Names the root of the log's fallback, the user's local application data (R-110). When
+    /// Windows cannot name that folder the result is empty, and the log has no fallback, rather
+    /// than one in the working directory.
     /// </summary>
     /// <returns>The folder's full path, or an empty string.</returns>
-    private static string LogFolder()
-    {
-        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    private static string LocalApplicationData()
+        => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
-        return localAppData.Length == 0 ? string.Empty : Path.Combine(localAppData, "MindfulnessReminder");
+    /// <summary>
+    /// Writes an exception that ends the process from a thread other than the UI thread, which
+    /// the crash dialog never sees, at <c>FATAL</c> with its stack (R-114). The runtime ends the
+    /// process after this handler returns, as it would have without it.
+    /// </summary>
+    /// <param name="sender">Not read.</param>
+    /// <param name="e">The exception; .NET wraps anything thrown that is not an <see cref="Exception"/>, so it always is one.</param>
+    private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
+    {
+        if (e.ExceptionObject is not Exception exception)
+        {
+            return;
+        }
+
+        try
+        {
+            _processLog?.Fatal(DecisionLog.Crashed(CrashReport.Format(exception, VersionInfo.Banner)), exception);
+        }
+        catch (Exception)
+        {
+            // Nothing here may stand between the runtime and the end it has decided on.
+        }
     }
 
     /// <summary>
@@ -468,9 +511,10 @@ public partial class App : WpfApplication
         {
         }
 
-        // Written before the dialog, so the file has it even if nobody reads the dialog; the
-        // log swallows its own failures, so this cannot get in the way of the fail-fast (R-114).
-        _log?.Write(DecisionLog.Crashed(text));
+        // Written before the dialog, so the file has it even if nobody reads the dialog, with the
+        // stack below it; the log swallows its own failures, so this cannot get in the way of
+        // the fail-fast (R-114). The file target flushes every line, so the fail-fast loses none.
+        _processLog?.Fatal(DecisionLog.Crashed(text), exception);
 
         // Out of reach before the dialog, not after it (ADR 0096). With the icon still in the
         // tray its menu worked under the dialog: Exit ran Shutdown there and was followed, on
@@ -517,14 +561,20 @@ public partial class App : WpfApplication
     }
 
     /// <summary>
-    /// Disposes the coordinator and the tray icon, and releases and disposes the
-    /// single-instance mutex -- whichever of them this run created.
+    /// Disposes the coordinator and the tray icon, writes the exit line and closes the log
+    /// (R-115), and releases and disposes the single-instance mutex -- whichever of them this
+    /// run created.
     /// </summary>
     /// <param name="e">Passed on to the base class.</param>
     protected override void OnExit(ExitEventArgs e)
     {
         _coordinator?.Dispose();
         _tray?.Dispose();
+
+        // Closed before the mutex is released: a copy started the moment it is free opens the
+        // same file, and must not find it still held by this one.
+        _processLog?.Write(DecisionLog.Exited(_uptime.Elapsed));
+        _logFile?.Dispose();
 
         _singleInstanceMutex?.ReleaseMutex();
         _singleInstanceMutex?.Dispose();

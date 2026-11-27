@@ -12,9 +12,9 @@
 
 ## Structure
 
-- `src/MindfulnessReminder.Core/` — `net8.0`, **no UI dependencies**. Every rule the app has
-  lives here, which is what makes it unit-testable; the test project references this and
-  nothing else.
+- `src/MindfulnessReminder.Core/` — `net8.0`, **no UI dependencies**, and one package, NLog,
+  for the log (ADR 0097). Every rule the app has lives here, which is what makes it
+  unit-testable; the test project references this and nothing else.
   - `ReminderCoordinator.cs` — the single place that decides when a reminder appears. The
     three sources of one (an unlock, a return from idle, and the periodic schedule) go through
     it, so the rules about not stacking windows are written once. Owns the debounce, the
@@ -71,22 +71,21 @@
     so the tray can say so (ADR 0072).
   - `CrashReport.cs` — the crash dialog's text as a pure function: type, message when there is
     one, the file a load failure names, the inner exceptions, the banner (ADR 0072).
-  - `IDecisionLog.cs` — the seam the decision log is written through, one text per event, and
-    `NullDecisionLog`, the default that drops them. `DecisionLog.cs` — every text the log can
-    hold (the start line, the coordinator's decisions, the settings and auto-start lines, the
-    crash line), the shape of a line (`FormatLine` stamps the local time and folds line breaks)
-    and the rotation rule (`MaxBytes`, `ShouldRotate`); pure functions, all tested. The
-    coordinator, the settings store and the registrar take an `IDecisionLog` and write at the
-    point of each decision; the coordinator remembers when a hold began so that a held-back
-    reminder gets one line at the start, one per change of reason and one, with the total, when
-    it appears (ADR 0073).
-  - `FileDecisionLog.cs` — the decision log as a file, in the folder App gives it: stamps each
-    text with `DecisionLog.FormatLine`, appends it as UTF-8 through an encoding of its own that
-    replaces what it cannot encode instead of throwing (ADR 0088), moves the file to
-    `log.1.txt` once it is past
-    the cap (a move that fails is let go and the line is written anyway), and swallows every
-    error, so a log can never take the tray down. In Core so the tests run it against a temp
-    folder (ADR 0073).
+  - `IDecisionLog.cs` — the seam the decision log is written through, one text per event
+    (`Write`, and `Fatal` with the exception for a crash), and `NullDecisionLog`, the default
+    that drops them. `DecisionLog.cs` — every text the log can hold (the start line, the
+    coordinator's decisions, the settings and auto-start lines, the crash line, the exit line),
+    the stamp (`Stamp`: the local time and its offset) and the folding of line breaks (`Fold`);
+    pure functions, all tested. The coordinator, the settings store and the registrar take an
+    `IDecisionLog` and write at the point of each decision; the coordinator remembers when a
+    hold began so that a held-back reminder gets one line at the start, one per change of
+    reason and one, with the total, when it appears (ADR 0073).
+  - `LogSetup.cs`, `DecisionLogFile.cs`, `NLogDecisionLog.cs` — the log as a file, with NLog:
+    the folder `Logs` beside the executable or its fallback, the rolling, the line's layout and
+    the loggers' names; the open log App disposes last, which gives one `IDecisionLog` per
+    logger; and the writer, which folds, stamps and swallows every error, so a log can never
+    take the tray down. In Core so the tests run the real configuration against temp folders
+    (ADR 0097). See `logging.md`.
   - `WindowPlacement.cs`, `Version.cs`, `LicenseInfo.cs`, `AutoStartStatus.cs`.
 - `src/MindfulnessReminder.App/` — `net8.0-windows`, `WinExe`, `AssemblyName` is
   `MindfulnessReminder`, so the binary is `MindfulnessReminder.exe`, and `PlatformTarget` x64,
@@ -98,10 +97,12 @@
     it, the crash handler (the tray icon taken down and Settings and About closed, then the
     dialog with `CrashReport.Format`, then `Environment.FailFast`, never `Shutdown`: ADR 0072
     and ADR 0096), the `--restarted` balloon, the
-    decision log (created right after the mutex with the folder `LogFolder` names under
-    `%LOCALAPPDATA%`, its first line written after the restart registration, handed to the
-    store, the coordinator and the registrar, and given the crash text before the dialog:
-    ADR 0073), the lifetimes of the Settings and About windows (both
+    decision log (opened by `LogSetup.Open` right after the mutex and the restart registration,
+    beside the executable with `%LOCALAPPDATA%` as the fallback, its first line written then,
+    one logger each handed to the store and a Save, the coordinator and the registrar, given
+    the crash at `FATAL` before the dialog and an exception of another thread through
+    `AppDomain.UnhandledException`, and closed in `OnExit` after the exit line, before the
+    mutex is released: ADR 0073, ADR 0097), the lifetimes of the Settings and About windows (both
     modeless and single-instance; `TrayIconHost` only raises the request), and `--preview` /
     `--detect` — both of which run BEFORE the mutex is claimed, so they work alongside the copy
     already in the tray and write no log.
@@ -146,7 +147,8 @@
     `DecisionsCheckTests.cs`, `DesignCheckTests.cs` — the two checks of `docs/`.
 - `README.md` — **the** user-facing documentation, and the single source for it.
 - `Directory.Build.props` — `<Version>` and `<Copyright>` for the whole solution.
-- `LICENSE` — the verbatim GNU GPL v3 text.
+- `LICENSE` — the verbatim GNU GPL v3 text. `THIRD-PARTY-NOTICES.md` — NLog's licence, copied
+  next to the executable beside `LICENSE` (R-094).
 
 See ADR 0042 for the line between Core and App, ADR 0041 for the hybrid of WPF and Windows Forms,
-ADR 0045 and ADR 0044 for the version and the copyright.
+ADR 0097 for NLog, ADR 0045 and ADR 0044 for the version and the copyright.
