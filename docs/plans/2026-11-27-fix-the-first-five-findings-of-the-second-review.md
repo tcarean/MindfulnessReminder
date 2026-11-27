@@ -158,3 +158,40 @@ commits have their hashes:
   - CR-03: `--detect 20` with the clock set back during the run;
   - CR-04: nothing to provoke at will; the next real crash dialog has no tray icon beside it.
 - `/wrap-up`, then the merge is proposed, not run.
+
+## What happened (2026-11-27)
+
+- Done in the order planned, one commit per fix: CR-05 with CR-07 in `2c6aab0`, CR-01 in
+  `63e8678`, CR-02 in `ce039f1`, CR-03 in `679255d`, CR-04 in `3c70ee6`. The review file was
+  marked in the commit after them.
+- Two decision records where the plan had one for the owner's choices: ADR 0095 for CR-02 and
+  ADR 0096 for CR-04, each in the commit of its fix. ADR 0096 supersedes part of ADR 0072, and
+  both sides of a supersession have to be committed with the code that makes it true.
+- CR-05: the owner locked the workstation at 08:54. The sampler was started a moment after the
+  lock, so its first reading was taken by a process started behind it, which is the case the
+  fix is for: 26 readings locked, 16 unlocked, and three unlocked readings from 08:36.
+- **The probe ran the application's real start-up, which the plan said it would not.** Its
+  `crash` mode, and a control added beside it, constructed `App`. WPF's `Application`
+  constructor queues the Startup callback, whether or not `Run` is called, so `App.OnStartup`
+  ran in eight runs. Each stopped at the single-instance check, because the owner's tray copy
+  was running and held the mutex, and called `Shutdown`, which closed the probe's windows.
+  Without the tray copy it would have gone on as a tray start: the log, the restart
+  registration, and the auto-start entry repaired to the probe's own path (R-006). Checked
+  afterwards: the Run entry still names `artifacts\1.6.0\MindfulnessReminder.exe`, the log has
+  no line from the probe, the tray copy was not touched.
+- In the first of those runs the `Shutdown` destroyed the crash dialog's owner window, the
+  dialog returned at once, and the probe's process went on to `Environment.FailFast`, which the
+  plan said would not be reached: one `.NET Runtime` event 1025 for `Probe.exe` in the
+  Application log, at 08:37:00.
+- The probe now uses a plain `Application` and an `App` object whose constructor never ran
+  (`RuntimeHelpers.GetUninitializedObject`), looks for the dialog from a thread of its own and
+  disables it on sight. ADR 0096 carries the warning for whoever measures `ReportCrash` again.
+- The `esc` mode first put a key-down in directly, as the review's probe had. That skips the
+  preview phase, and a check of R-071 made that way showed Space closing the reminder, which
+  the reminder does not do. The keys were then put in as preview key-downs, and CR-01 was
+  shown red again that way, with the fix taken out for one build, and green with it back.
+- CR-03 has no red run, as planned.
+- No test that existed had to change: none expected a tick behind a lock to do anything.
+- Not done here, and listed for the owner's copy after the merge: the log after a start behind
+  a lock (CR-05), `--detect 20` with the clock set back (CR-03), a key typed on the keyboard
+  over Settings (CR-01). CR-04 has nothing to provoke at will.

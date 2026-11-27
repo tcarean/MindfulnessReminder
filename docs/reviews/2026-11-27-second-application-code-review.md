@@ -9,9 +9,10 @@ review's findings were fixed. The process (`scripts/`, the hooks, `.claude/`,
 findings are kept and closed is ADR 0084; the plan of this review is
 `docs/plans/2026-11-27-review-the-application-code-a-second-time.md`.
 
-The review fixed nothing. Each entry is meant to be enough for a session that has not read the
-rest: it starts with the failing test (the rule "Test before fix"), and sets the entry's status
-to `fixed` with its commit.
+The review itself fixed nothing; what was fixed since is in each entry's status and in the
+Summary table. Each entry is meant to be enough for a session that has not read the rest: it
+starts with the failing test (the rule "Test before fix"), and sets the entry's status to
+`fixed` with its commit.
 
 Line numbers are those of `a15a1bd`; each entry also names the member, since the lines move as
 fixes land. IDs are numbered within this file (ADR 0084): `CR-05` here is not the `CR-05` of the
@@ -30,13 +31,13 @@ first review.
 
 | ID | Severity | Finding | Status |
 | --- | --- | --- | --- |
-| CR-01 | S3 | Esc on the reminder leaves the keyboard focus on `Cancel` in the Settings window behind it | open |
-| CR-02 | S3 | `--detect` with a number too large for an `int` takes one reading, not ten minutes | open |
-| CR-03 | S3 | `--detect <seconds>` measures its run on the wall clock | open |
-| CR-04 | S3 | The tray menu works under the crash dialog: Exit is followed by a restart, Save stores and does not apply | open |
-| CR-05 | S3 | A copy started in a locked session counts down, reads the input and shows reminders behind the lock | open |
+| CR-01 | S3 | Esc on the reminder leaves the keyboard focus on `Cancel` in the Settings window behind it | fixed in `63e8678` |
+| CR-02 | S3 | `--detect` with a number too large for an `int` takes one reading, not ten minutes | fixed in `ce039f1` |
+| CR-03 | S3 | `--detect <seconds>` measures its run on the wall clock | fixed in `679255d` |
+| CR-04 | S3 | The tray menu works under the crash dialog: Exit is followed by a restart, Save stores and does not apply | fixed in `3c70ee6` |
+| CR-05 | S3 | A copy started in a locked session counts down, reads the input and shows reminders behind the lock | fixed in `2c6aab0` |
 | CR-06 | S3 | When a tick sees the key that locks, the reminder that was open is gone after the unlock | open |
-| CR-07 | S4 | A tick between a lock and an unlock reads the input and can show the idle reminder | open |
+| CR-07 | S4 | A tick between a lock and an unlock reads the input and can show the idle reminder | fixed in `2c6aab0` |
 | CR-08 | S4 | `Suppression` cleared at an unlock and at a return from idle is pinned by no test | open |
 | CR-09 | S4 | Two tests of R-123 do not show what they name | open |
 | CR-10 | S4 | R-013's "closes none" is not asserted | open |
@@ -53,7 +54,15 @@ first review.
 | CR-21 | S4 | Design notes and two decision records that are no longer true | open |
 | CR-22 | S4 | Comments that are no longer true | open |
 
+A status of `fixed in` names the commit of the fix, on `main` once its branch is merged; the
+entry below says what was done, what was measured and what is left for the owner to look at.
 An entry not marked is open, and a fix session takes the first open one in "Suggested order".
+
+**Sixteen entries are open: CR-06 and CR-08 to CR-22.** On 2026-11-27 the owner asked for the
+first five to be fixed in one session; CR-01 to CR-05 were, and CR-07 with CR-05, as its entry
+asks (`docs/plans/2026-11-27-fix-the-first-five-findings-of-the-second-review.md`). The owner
+made the choices CR-02 and CR-04 left open (ADR 0095, ADR 0096) and left Q8 open. The next open
+entry is CR-06, which waits for the owner's choice.
 
 **No S1 and no S2 was found.** For a workstation that is unlocked when the copy starts, the five
 reviewers and the probes found the three reminders appearing, being held back and replacing one
@@ -125,7 +134,16 @@ either says "to be observed in the owner's copy".
   drop `OnKeyDown` and leave Esc to the `IsCancel` button, which closes through `OnCloseClick`.
   The window is App (ADR 0042): the check is the probe again, expecting the focus back in the
   box, and the same with About behind.
-- Status: open.
+- Status: fixed in `63e8678` (2026-11-27). `OnKeyDown` marks the Esc handled before `Close()`;
+  R-071 says that the key goes no further. The probe again, written anew, the Esc put through
+  the input manager as a preview key-down so that the whole route of a key is run. Before:
+  `focus=Button 'CancelButton' in SettingsWindow`. After: `focus=TextBox 'UnlockMessageBox' in
+  SettingsWindow`. With About behind, which the review had not run: before, `focus=Button
+  'CloseButton' in AboutWindow`; after, `focus=AboutWindow '' in AboutWindow`, as it was before
+  the reminder appeared. The same probe has Space and Enter leave the reminder open and Esc
+  close it. A key-down put in directly, as the review's probe did, skips the preview phase in
+  which the reminder swallows Space and Enter: it is enough for Esc and misleading for the other
+  two. Not done: a key typed on the keyboard, in the owner's copy.
 
 ### CR-02. `--detect` with a number too large for an `int` takes one reading, not ten minutes
 
@@ -144,7 +162,12 @@ either says "to be observed in the owner's copy".
   that does not fit as the cap, with the row `[InlineData(600, "--detect", "99999999999")]` in
   the R082 theory; or say in R-082, as R-051 does, that a number that does not fit is one that
   does not parse. Recommendation: the first, three lines, and the row holds as written.
-- Status: open.
+- Status: fixed in `ce039f1` (2026-11-27). The owner chose that a whole number above 0 of any
+  length is cut to ten minutes, read with `BigInteger` (ADR 0095): a `long` would have left the
+  same fault at twenty digits. R-082 says it, and how it differs from R-051. Four rows joined
+  the R082 theory. Red before the fix, each with `Expected: 00:10:00`, `Actual: 00:00:00`:
+  `99999999999`, `--detect=2147483648` and a number of thirty digits. Green before and after:
+  `-99999999999`, one reading.
 
 ### CR-03. `--detect <seconds>` measures its run on the wall clock
 
@@ -159,7 +182,12 @@ either says "to be observed in the owner's copy".
 - Confirmed by: reading the three lines. Not run.
 - Direction: take the elapsed time from `Stopwatch` or `Environment.TickCount64`. To be looked
   at with `--detect 20` and the clock set back during the run.
-- Status: open.
+- Status: fixed in `679255d` (2026-11-27). `ShowDetection` takes the elapsed time from a
+  `Stopwatch`; R-081 says so. No red run was made: showing the fault means setting the system
+  clock back, which takes an elevated prompt and moves the clock under the owner's tray copy.
+  After the fix, `--detect 3` of the task's build showed its dialog 4.4 s after the start, with
+  `Watched for 3 seconds.` and the line `0:01 - 0:03   mic off, camera off, Normal   ->  None`.
+  Left for the owner: `--detect 20` with the clock set back during the run.
 
 ### CR-04. The tray menu works under the crash dialog: Exit is followed by a restart, Save stores and does not apply
 
@@ -186,7 +214,17 @@ either says "to be observed in the owner's copy".
   (R-076 lists hiding it after the dialog, so the row changes with it), or have the three
   handlers do nothing once `_crashReported` is set. Recommendation: the first; an icon whose
   application has stopped has nothing to offer.
-- Status: open.
+- Status: fixed in `3c70ee6` (2026-11-27). The owner chose the first, with one addition: a
+  Settings window already open when the error comes saves under the dialog whatever becomes of
+  the icon, so `ReportCrash` takes the icon down and closes Settings and About, all before the
+  dialog (ADR 0096, which supersedes that part of ADR 0072; R-076 has the new order). Shown by
+  a throwaway program that called the real `ReportCrash` and looked from another thread the
+  moment the dialog was up. Before: `tray icon visible=True, tray host disposed=False, Settings
+  closed=False, About closed=False`. After: `tray icon visible=False, tray host disposed=True,
+  Settings closed=True, About closed=True`. The program ended itself before OK. Still not
+  observed, and now without a way in: what a `Shutdown` under the dialog and a fail-fast after
+  `OnExit` do in a tray start. Q8 was left open. Whoever measures `ReportCrash` again reads the
+  warning in ADR 0096 first: a program that constructs `App` runs the real `OnStartup`.
 
 ### CR-05. A copy started in a locked session counts down, reads the input and shows reminders behind the lock
 
@@ -220,7 +258,19 @@ either says "to be observed in the owner's copy".
   checked against the documentation (`WTSQuerySessionInformation` with `WTSSessionInfoEx` is
   the candidate). The Core half is a test on `FakeSessionMonitor` given a state; the adapter is
   looked at by starting a copy while locked. One fix task with CR-07.
-- Status: open.
+- Status: fixed in `2c6aab0` (2026-11-27), with CR-07. `ISessionMonitor.IsLocked` is read once
+  by `Start`, after the monitor is started; a start that finds the workstation locked suspends
+  the schedule, starts no timer, reads no input and writes `Workstation locked at the start`
+  (R-123, R-112, R-024). The adapter asks `WTSQuerySessionInformationW` for `WTSSessionInfoEx`
+  (`WindowsSessionLock`, ADR 0094). Checked against Microsoft's pages, and measured with the
+  owner locking the workstation, by a throwaway program that called the adapter's own function
+  once a second: `SessionFlags` 1 while unlocked, 0 in each of the 26 readings of the lock, the
+  first of them taken by a process started behind it, 1 again after the unlock. Four tests, red
+  before the fix; the one of this entry's scenario, a periodic reminder due behind the lock and
+  then the first key of the PIN, with the unlock reminder off, gave `Collection: ["Look away
+  from the screen", "You were away"]` where nothing is expected. Left for the owner: the log of
+  their copy after the next start behind a lock has the new line and no reminder line before
+  `Workstation unlocked`. Not measured: a remote session.
 
 ### CR-06. When a tick sees the key that locks, the reminder that was open is gone after the unlock
 
@@ -269,7 +319,11 @@ the fault named, then green against the code as it is.
   tick, expecting no message: failed, a reminder having been shown.
 - Direction: `RunTick` returns at once while the schedule is suspended; the probe is the test.
   One fix task with CR-05.
-- Status: open.
+- Status: fixed in `2c6aab0` (2026-11-27), with CR-05. `HandleTick` returns at once while the
+  schedule is suspended, before it looks at the window, so what the lock left for the first
+  tick after the unlock stays as it left it. The probe is
+  `R123_A_tick_behind_a_lock_reads_nothing_and_shows_nothing`, red before the fix (`Collection:
+  ["You were away"]`); it also expects that neither the input nor the activity monitor is read.
 
 ### CR-08. `Suppression` cleared at an unlock and at a return from idle is pinned by no test
 
@@ -656,6 +710,7 @@ Each comes with a recommendation (the rule "Questions to the owner"). None was d
   not heard, and a second copy exits on the mutex. Since ADR 0072 the restart, the balloon,
   the `Crashed:` line and the event in the Application log carry what the dialog was for.
   Recommendation: decide it with CR-04, which changes the same lines; until then it stays.
+  Left open by the owner on 2026-11-27, when CR-04 was fixed: the dialog stays (ADR 0096).
 - **Q9. Esc in a modal editor (ADR 0081, "nobody types it mid-sentence").** In Vim it is typed
   all the time, so a reminder that takes the focus there is dismissed unread and the key is
   lost to the editor. A recorded decision. Recommendation: leave it.
@@ -785,12 +840,15 @@ match its requirement rows; not probed further unless an entry above says so.
 
 By severity, then by what unblocks what. Each line is one task.
 
-1. CR-01: one line and the probe again. Nothing to decide.
+1. CR-01: one line and the probe again. Nothing to decide. Done on 2026-11-27 (`63e8678`).
 2. CR-05 with CR-07, after a sentence for R-123: the one finding whose premise is in the
-   owner's log.
-3. CR-02 with CR-03: the two faults of `--detect`; CR-02 after the owner's choice.
-4. CR-04, with Q8 decided beside it: both are about the crash dialog.
-5. CR-06, after the owner's choice; if it is the recommended one, it is a row.
+   owner's log. Done on 2026-11-27 (`2c6aab0`).
+3. CR-02 with CR-03: the two faults of `--detect`; CR-02 after the owner's choice. Done on
+   2026-11-27 (`ce039f1`, `679255d`).
+4. CR-04, with Q8 decided beside it: both are about the crash dialog. CR-04 done on 2026-11-27
+   (`3c70ee6`); Q8 left open.
+5. CR-06, after the owner's choice; if it is the recommended one, it is a row. **The next open
+   one.**
 6. CR-08 to CR-12 together: tests of `ReminderCoordinatorTests`, no code. Before any further
    change to the coordinator.
 7. CR-13 with CR-14: the tests of the settings store and of the log's summary.
