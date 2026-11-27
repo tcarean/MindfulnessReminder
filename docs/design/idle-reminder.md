@@ -47,6 +47,8 @@ only the clock differs, because the stamp is not on the wall clock.
 - `Start`, `HandleUnlock` and `ApplySettings` call `Reset` with a fresh reading. The reset
   also records the stamp it found, so the keys pressed at the lock screen are not reported by
   the first tick after the unlock (`R123_Input_made_at_the_lock_screen_is_not_a_return_from_idle`).
+  A `Start` behind a lock reads nothing and leaves the reset to the unlock
+  (`periodic-reminder.md`, ADR 0094).
 - `Evaluate`, the one place the activity monitor is read, calls `MarkPresent` when the reading
   gives a reason to hold a reminder back. A call or a film in full screen therefore keeps the
   user "there" with no input, at the pace the monitor is read anyway (every 10 s, at a due
@@ -59,7 +61,8 @@ input source. It is at most one tick old, and it has to be on the tick count, no
 
 ## The tick
 
-`HandleTick` reads the input source first, once, and only then looks at the deadline. A
+Behind a lock `HandleTick` does nothing. Otherwise it reads the input source first, once, and
+only then looks at the deadline. A
 stretch of `Settings.IdleThreshold` or more runs `HandleIdleReturn` and ends the tick there:
 the return has restarted the countdown, so a reminder due on the same tick is not shown beside
 the return's (`R125_A_return_and_a_due_reminder_on_one_tick_show_the_return_alone`).

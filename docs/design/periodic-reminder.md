@@ -6,6 +6,8 @@
 > `src/MindfulnessReminder.Core/IntervalSchedule.cs`,
 > `src/MindfulnessReminder.Core/IPeriodicTimer.cs`, `src/MindfulnessReminder.Core/IClock.cs`,
 > `src/MindfulnessReminder.Core/ISessionMonitor.cs`,
+> `src/MindfulnessReminder.App/SystemEventsSessionMonitor.cs`,
+> `src/MindfulnessReminder.App/WindowsSessionLock.cs`,
 > `src/MindfulnessReminder.App/DispatcherPeriodicTimer.cs`. A change to the code this describes
 > means this note is updated in the same task, or deleted with the decision it explains.
 
@@ -40,6 +42,20 @@ regardless of how long the lock lasted, which is the requirement, and is why no 
 carried across a lock.
 
 See ADR 0048; `ISessionMonitor` and its `Locked` event are ADR 0063.
+
+**A lock that was there before the start is asked about, not heard.** The two events report
+changes, and a copy that Windows starts in a session it signed in and locked by itself gets no
+`Locked` for it. `Start` therefore reads `ISessionMonitor.IsLocked` once, after the monitor is
+started, so that an unlock between the two is still heard; when it is true `Start` suspends the
+schedule as `HandleLock` does, writes `Workstation locked at the start` and leaves the rest to
+the unlock. `SystemEventsSessionMonitor` passes the question on to `WindowsSessionLock`, the one
+call to `WTSQuerySessionInformationW`, which reads the lock flag out of the answer by its offset
+and counts every answer it cannot read as "not locked". `HandleTick` returns at once while the
+schedule is suspended: the timer is stopped behind a lock, and a tick that came all the same
+would otherwise read the input and could show a reminder there
+(`R123_A_tick_behind_a_lock_reads_nothing_and_shows_nothing`).
+
+See ADR 0094.
 
 **The clock can move backwards.** An NTP correction or a hand-set clock would otherwise
 postpone the reminder by however far it jumped. `TryConsumeDue` notices a deadline further

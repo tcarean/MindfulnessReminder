@@ -18,13 +18,22 @@
 namespace MindfulnessReminder.Core;
 
 /// <summary>
-/// Raises events when the interactive session is locked and unlocked. The production
-/// implementation sits on SystemEvents.SessionSwitch; keeping it behind this interface means
-/// the whole reminder policy is testable, and a WTSRegisterSessionNotification
-/// implementation could be swapped in without touching anything else.
+/// Raises events when the interactive session is locked and unlocked, and says whether it is
+/// locked now. The production implementation sits on SystemEvents.SessionSwitch; keeping it
+/// behind this interface means the whole reminder policy is testable, and a
+/// WTSRegisterSessionNotification implementation could be swapped in without touching anything
+/// else.
 /// </summary>
 public interface ISessionMonitor : IDisposable
 {
+    /// <summary>
+    /// Whether the workstation is locked at the moment of the call. The two events say what
+    /// changes; a copy started behind a lock hears no event for that lock, so the coordinator
+    /// asks once, at its start (R-123). <c>false</c> when the state cannot be read: a copy that
+    /// cannot tell behaves as one started unlocked.
+    /// </summary>
+    bool IsLocked { get; }
+
     /// <summary>Raised on the UI thread after the workstation is unlocked.</summary>
     event EventHandler? Unlocked;
 

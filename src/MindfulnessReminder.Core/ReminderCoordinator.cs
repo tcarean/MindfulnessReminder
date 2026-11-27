@@ -212,7 +212,9 @@ public sealed class ReminderCoordinator : IDisposable
 
     /// <summary>
     /// Subscribes to and starts the session monitor, subscribes to the timer, and starts the
-    /// countdown and the measuring of idle, which raises <see cref="CountdownChanged"/>. Calling it again does nothing;
+    /// countdown and the measuring of idle, which raises <see cref="CountdownChanged"/>. When
+    /// the monitor says the workstation is locked, neither starts: the start is as a lock that
+    /// has just arrived, and the unlock starts both (R-123). Calling it again does nothing;
     /// calling it after <see cref="Dispose"/> throws <see cref="ObjectDisposedException"/>.
     /// </summary>
     public void Start()
@@ -230,10 +232,27 @@ public sealed class ReminderCoordinator : IDisposable
 
         _timer.Tick += OnTick;
 
+        // Windows starts the Run entries of a session it signed in and locked by itself, as
+        // after a restart for an update, and no lock event comes for a lock that was there
+        // first. Without this the countdown would run, and reminders open, behind it. Asked
+        // after the monitor is started, so that an unlock between the two is still heard.
+        if (_monitor.IsLocked)
+        {
+            _schedule.Suspend();
+            _log.Write(DecisionLog.StartedLocked);
+        }
+
         // The countdown starts with the app, which on a machine that launches this from the
-        // Run key is as soon after boot as the requirement can mean.
+        // Run key is as soon after boot as the requirement can mean. Behind a lock nothing is
+        // counted and nothing is read: Restart sets no deadline while suspended, and the
+        // measuring of idle starts at the unlock.
         _schedule.Restart(_clock.UtcNow);
-        ResetIdle();
+
+        if (!_schedule.IsSuspended)
+        {
+            ResetIdle();
+        }
+
         SyncTimer();
 
         _started = true;
@@ -504,7 +523,8 @@ public sealed class ReminderCoordinator : IDisposable
     }
 
     /// <summary>
-    /// What a tick does. The last input is read first: one that ends a stretch of the idle
+    /// What a tick does. Behind a lock, nothing at all (R-123). Otherwise the last input is
+    /// read first: one that ends a stretch of the idle
     /// minutes or more is a return from idle, and that is all the tick then does
     /// (<see cref="HandleIdleReturn"/>). Otherwise, once the deadline has passed, the periodic
     /// reminder is shown, or the one already open is raised; if what the user is in the middle
@@ -515,6 +535,14 @@ public sealed class ReminderCoordinator : IDisposable
     /// </summary>
     internal void HandleTick()
     {
+        // The timer is stopped at a lock, so no tick is expected behind one. This is what
+        // holds if one comes all the same: nothing is read, nothing is shown, and what the
+        // lock left for the first tick after the unlock stays as it left it.
+        if (_schedule.IsSuspended)
+        {
+            return;
+        }
+
         // Looked at before the tick does anything to the window, and kept for the next tick
         // after it has: a reminder that was there a second ago and is not now was closed by
         // whoever is at the keyboard.

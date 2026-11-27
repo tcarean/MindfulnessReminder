@@ -1906,6 +1906,108 @@ public class ReminderCoordinatorTests
         Assert.Empty(_presenter.Messages);
     }
 
+    /// <summary>
+    /// A copy that Windows starts behind a lock hears no event for that lock (CR-05 of the
+    /// review of 2026-11-27): the start asks the monitor, and then waits for the unlock as it
+    /// does after a lock. The tick is one nothing should raise; it is here for what it would
+    /// do: the first key of the PIN, hours after the start, is a return on the tick count.
+    /// </summary>
+    [Fact]
+    public void R123_A_start_behind_a_lock_counts_and_reads_nothing_until_the_unlock()
+    {
+        _monitor.IsLocked = true;
+        using var coordinator = CreateIdleCoordinator();
+
+        coordinator.Start();
+
+        Assert.Null(coordinator.Remaining);
+        Assert.False(_timer.IsRunning);
+        Assert.Equal(0, _input.ReadCount);
+
+        Pass(TimeSpan.FromHours(5));
+        Touch();
+        _timer.RaiseTick();
+
+        Assert.Empty(_presenter.Messages);
+        Assert.Equal(0, _input.ReadCount);
+
+        Pass(TimeSpan.FromSeconds(3));
+        _monitor.RaiseUnlocked();
+
+        Assert.Equal(["Welcome back"], _presenter.Messages);
+        Assert.Equal(TimeSpan.FromMinutes(30), coordinator.Remaining);
+        Assert.True(_timer.IsRunning);
+
+        Pass(TimeSpan.FromSeconds(5));
+        Touch();
+        _timer.RaiseTick();
+
+        Assert.Equal(["Welcome back"], _presenter.Messages);
+        Assert.DoesNotContain(_log.Lines, line => line.StartsWith("Back from idle", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The review's case: a periodic reminder falls due behind the lock the copy was started
+    /// in, and a tick sees the first key of the PIN before the unlock arrives. With the unlock
+    /// reminder off, the user must be met by nothing.
+    /// </summary>
+    [Fact]
+    public void R123_With_the_unlock_reminder_off_the_unlock_after_a_start_behind_a_lock_shows_nothing()
+    {
+        _monitor.IsLocked = true;
+        using var coordinator = CreateIdleCoordinator(IdleSettings with { UnlockEnabled = false });
+        coordinator.Start();
+
+        Pass(TimeSpan.FromMinutes(30));
+        _timer.RaiseTick();
+        Pass(TimeSpan.FromHours(4));
+        Touch();
+        _timer.RaiseTick();
+        Pass(TimeSpan.FromSeconds(3));
+        _monitor.RaiseUnlocked();
+
+        Assert.Empty(_presenter.Messages);
+        Assert.False(_presenter.IsShowing);
+    }
+
+    /// <summary>
+    /// Only the stopped timer kept a tick from running behind a lock (CR-07 of the review of
+    /// 2026-11-27). A tick that comes all the same reads neither the input nor the activity
+    /// monitor, and shows nothing.
+    /// </summary>
+    [Fact]
+    public void R123_A_tick_behind_a_lock_reads_nothing_and_shows_nothing()
+    {
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        Pass(TimeSpan.FromMinutes(20));
+        _monitor.RaiseLocked();
+        var inputReadsAtTheLock = _input.ReadCount;
+
+        Pass(TimeSpan.FromHours(3));
+        Touch();
+        _timer.RaiseTick();
+
+        Assert.Empty(_presenter.Messages);
+        Assert.Equal(inputReadsAtTheLock, _input.ReadCount);
+        Assert.Equal(0, _activity.ReadCount);
+        Assert.Equal(["Workstation locked"], _log.Lines);
+    }
+
+    [Fact]
+    public void R112_A_start_behind_a_lock_is_logged()
+    {
+        _monitor.IsLocked = true;
+        using var coordinator = CreateIdleCoordinator();
+
+        coordinator.Start();
+        _monitor.RaiseUnlocked();
+
+        Assert.Equal(
+            ["Workstation locked at the start", "Workstation unlocked", "Unlock reminder shown: Welcome back"],
+            _log.Lines);
+    }
+
     [Fact]
     public void R124_A_return_from_idle_closes_an_open_periodic_reminder_and_shows_its_own()
     {
@@ -2324,6 +2426,9 @@ public class ReminderCoordinatorTests
         public bool Started { get; private set; }
 
         public bool Disposed { get; private set; }
+
+        /// <summary>What the monitor answers when asked whether the workstation is locked now.</summary>
+        public bool IsLocked { get; set; }
 
         public event EventHandler? Unlocked;
 

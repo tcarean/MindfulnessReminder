@@ -117,6 +117,9 @@
     `ConsentStore` capture-usage keys and calls `SHQueryUserNotificationState`, and interprets
     neither; `WindowsLastInputSource` calls `GetLastInputInfo` and reads the tick count, and
     interprets neither.
+  - `WindowsSessionLock.cs` — the one P/Invoke that asks whether the session is locked now,
+    which `SystemEventsSessionMonitor` answers `ISessionMonitor.IsLocked` with: the coordinator
+    asks it once, at its start (ADR 0094).
   - `Theme/DarkTheme.xaml` — the dark palette and the control templates that go with it.
     Merged into `SettingsWindow` **alone** (and into `AboutWindow`, since 432edfd: ADR 0064). See "The dark theme".
   - `ImmersiveDarkMode.cs` — the one P/Invoke that darkens a window's title bar.

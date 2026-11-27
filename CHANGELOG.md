@@ -6,6 +6,14 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 
 ## [Unreleased]
 
+### Fixed
+
+- A copy that Windows starts while the workstation is locked, as after a restart for an
+  update, waits for the unlock. Until now it counted down and opened reminders behind the
+  lock, and the first key of the PIN could bring the idle reminder, also for someone who had
+  switched the unlock reminder off. The decision log says `Workstation locked at the start`
+  (R-123; ADR 0094).
+
 ## [1.6.0] - 2026-11-27
 
 ### Added
