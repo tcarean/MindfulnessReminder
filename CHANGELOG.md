@@ -6,6 +6,29 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 
 ## [Unreleased]
 
+### Fixed
+
+- A copy that Windows starts while the workstation is locked, as after a restart for an
+  update, waits for the unlock. Until now it counted down and opened reminders behind the
+  lock, and the first key of the PIN could bring the idle reminder, also for someone who had
+  switched the unlock reminder off. While it waits it asks Windows every ten seconds whether
+  the lock is over, so an unlock that Windows does not report cannot leave it waiting. The
+  decision log says `Workstation locked at the start`, and `Workstation found unlocked` when
+  it resumes that way (R-123; ADR 0094).
+- Esc on a reminder that appeared over the Settings window no longer leaves the keyboard focus
+  on `Cancel` there, where the next Space or Enter closed Settings and lost the edits: the
+  focus is back in the box it was in (R-071).
+- `--detect` with a number of seconds too large for a 32-bit integer, such as
+  `--detect 99999999999`, watches for ten minutes, as every duration above ten minutes does.
+  It used to take a single reading (R-082; ADR 0095).
+- `--detect <seconds>` times its run with a stopwatch. A system clock set back during the run
+  used to stretch it by as much as the clock had lost, past the ten-minute cap too, and one
+  set forward ended it early (R-081).
+- While the dialog `Mindfulness Reminder stopped` is up, the tray icon is gone and the Settings
+  and About windows are closed. Until now the tray menu still worked under it: `Exit` was
+  followed by a restart of the copy just exited, and a Save in Settings stored values that
+  were not applied (R-076; ADR 0096).
+
 ## [1.6.0] - 2026-11-27
 
 ### Added

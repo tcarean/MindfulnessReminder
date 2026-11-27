@@ -62,7 +62,8 @@
     the two ways of finding one in the arguments, so App parses and Core decides on the same
     strings; `TryGetPreviewText`, which says whether `--preview` was given and picks the text
     it shows; and `TryGetDetectDuration`, which reads how long `--detect` watches for, with
-    its fallback to one reading and its ten-minute cap (`MaxDetectDuration`). App asks these
+    its fallback to one reading and its ten-minute cap (`MaxDetectDuration`), which holds for a
+    number of any length (ADR 0095). App asks these
     two and parses nothing itself.
   - `ApplicationRestart.cs` — the values handed to `RegisterApplicationRestart` (the command
     line `--restarted`, `RESTART_NO_REBOOT`) and the two decisions around them: which start
@@ -94,8 +95,9 @@
   decides anything, which is why none of it is unit-tested.
   - `App.xaml.cs` — composition root. `ShutdownMode` is `OnExplicitShutdown`; there is no
     main window. Also holds the single-instance mutex, the restart registration right after
-    it, the crash dialog (`CrashReport.Format`, then the tray icon hidden, then
-    `Environment.FailFast`, never `Shutdown`: ADR 0072), the `--restarted` balloon, the
+    it, the crash handler (the tray icon taken down and Settings and About closed, then the
+    dialog with `CrashReport.Format`, then `Environment.FailFast`, never `Shutdown`: ADR 0072
+    and ADR 0096), the `--restarted` balloon, the
     decision log (created right after the mutex with the folder `LogFolder` names under
     `%LOCALAPPDATA%`, its first line written after the restart registration, handed to the
     store, the coordinator and the registrar, and given the crash text before the dialog:
@@ -117,6 +119,11 @@
     `ConsentStore` capture-usage keys and calls `SHQueryUserNotificationState`, and interprets
     neither; `WindowsLastInputSource` calls `GetLastInputInfo` and reads the tick count, and
     interprets neither.
+  - `WindowsSessionLock.cs` — the one P/Invoke that asks whether the session is locked now,
+    which `SystemEventsSessionMonitor` answers `ISessionMonitor.LockState` with, one of three
+    values, the third for "cannot tell": the coordinator
+    asks it at its start and, after a start behind a lock, every ten seconds until the unlock
+    (ADR 0094).
   - `Theme/DarkTheme.xaml` — the dark palette and the control templates that go with it.
     Merged into `SettingsWindow` **alone** (and into `AboutWindow`, since 432edfd: ADR 0064). See "The dark theme".
   - `ImmersiveDarkMode.cs` — the one P/Invoke that darkens a window's title bar.

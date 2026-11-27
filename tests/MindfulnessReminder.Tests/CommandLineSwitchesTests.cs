@@ -116,6 +116,10 @@ public class CommandLineSwitchesTests
     [InlineData(600, "--detect", "600")]
     [InlineData(600, "--detect", "601")]
     [InlineData(600, "--detect=99999")]
+    [InlineData(600, "--detect", "99999999999")]
+    [InlineData(600, "--detect=2147483648")]
+    [InlineData(600, "--detect", "123456789012345678901234567890")]
+    [InlineData(0, "--detect", "-99999999999")]
     public void R082_A_duration_that_is_not_a_whole_number_above_zero_is_one_reading_and_ten_minutes_is_the_most(
         int seconds,
         params string[] args)

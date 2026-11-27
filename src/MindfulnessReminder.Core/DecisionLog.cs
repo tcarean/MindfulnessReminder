@@ -46,6 +46,18 @@ public static class DecisionLog
     /// <summary>The line written when the workstation locks.</summary>
     public const string Locked = "Workstation locked";
 
+    /// <summary>
+    /// The line written, once, by a copy that was started while the workstation was locked: no
+    /// <see cref="Locked"/> line precedes the unlock that follows (R-123).
+    /// </summary>
+    public const string StartedLocked = "Workstation locked at the start";
+
+    /// <summary>
+    /// The line written when a tick after a start behind a lock finds the workstation unlocked
+    /// and no unlock was heard for it (R-123).
+    /// </summary>
+    public const string FoundUnlocked = "Workstation found unlocked";
+
     /// <summary>The line written when the workstation unlocks.</summary>
     public const string Unlocked = "Workstation unlocked";
 

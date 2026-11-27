@@ -1906,6 +1906,362 @@ public class ReminderCoordinatorTests
         Assert.Empty(_presenter.Messages);
     }
 
+    /// <summary>
+    /// A copy that Windows starts behind a lock hears no event for that lock (CR-05 of the
+    /// review of 2026-11-27): the start asks the monitor, and then counts and reads nothing
+    /// until the unlock, as after a lock. Its timer runs, for the one question of whether the
+    /// workstation is still locked. The tick here comes hours after the start, with the first
+    /// key of the PIN, which would be a return on the tick count.
+    /// </summary>
+    [Fact]
+    public void R123_A_start_behind_a_lock_counts_and_reads_nothing_until_the_unlock()
+    {
+        _monitor.LockState = SessionLockState.Locked;
+        using var coordinator = CreateIdleCoordinator();
+
+        coordinator.Start();
+
+        Assert.Null(coordinator.Remaining);
+        Assert.True(_timer.IsRunning);
+        Assert.Equal(0, _input.ReadCount);
+
+        Pass(TimeSpan.FromHours(5));
+        Touch();
+        _timer.RaiseTick();
+
+        Assert.Empty(_presenter.Messages);
+        Assert.Equal(0, _input.ReadCount);
+        Assert.Equal(0, _activity.ReadCount);
+
+        Pass(TimeSpan.FromSeconds(3));
+        _monitor.RaiseUnlocked();
+
+        Assert.Equal(["Welcome back"], _presenter.Messages);
+        Assert.Equal(TimeSpan.FromMinutes(30), coordinator.Remaining);
+        Assert.True(_timer.IsRunning);
+
+        Pass(TimeSpan.FromSeconds(5));
+        Touch();
+        _timer.RaiseTick();
+
+        Assert.Equal(["Welcome back"], _presenter.Messages);
+        Assert.DoesNotContain(_log.Lines, line => line.StartsWith("Back from idle", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The review's case: a periodic reminder falls due behind the lock the copy was started
+    /// in, and a tick sees the first key of the PIN before the unlock arrives. With the unlock
+    /// reminder off, the user must be met by nothing.
+    /// </summary>
+    [Fact]
+    public void R123_With_the_unlock_reminder_off_the_unlock_after_a_start_behind_a_lock_shows_nothing()
+    {
+        _monitor.LockState = SessionLockState.Locked;
+        using var coordinator = CreateIdleCoordinator(IdleSettings with { UnlockEnabled = false });
+        coordinator.Start();
+
+        Pass(TimeSpan.FromMinutes(30));
+        _timer.RaiseTick();
+        Pass(TimeSpan.FromHours(4));
+        Touch();
+        _timer.RaiseTick();
+        Pass(TimeSpan.FromSeconds(3));
+        _monitor.RaiseUnlocked();
+
+        Assert.Empty(_presenter.Messages);
+        Assert.False(_presenter.IsShowing);
+    }
+
+    /// <summary>
+    /// Only the stopped timer kept a tick from running behind a lock (CR-07 of the review of
+    /// 2026-11-27). A tick that comes all the same reads neither the input nor the activity
+    /// monitor, and shows nothing.
+    /// </summary>
+    [Fact]
+    public void R123_A_tick_behind_a_lock_reads_nothing_and_shows_nothing()
+    {
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        Pass(TimeSpan.FromMinutes(20));
+        _monitor.RaiseLocked();
+        var inputReadsAtTheLock = _input.ReadCount;
+
+        Pass(TimeSpan.FromHours(3));
+        Touch();
+        _timer.RaiseTick();
+
+        Assert.Empty(_presenter.Messages);
+        Assert.Equal(inputReadsAtTheLock, _input.ReadCount);
+        Assert.Equal(0, _activity.ReadCount);
+        Assert.Equal(1, _monitor.LockedReadCount);
+        Assert.Equal(["Workstation locked"], _log.Lines);
+    }
+
+    /// <summary>
+    /// The read comes after the monitor is started, so that an unlock between the two is
+    /// heard, and a copy started unlocked never asks again.
+    /// </summary>
+    [Fact]
+    public void R123_Start_asks_whether_the_workstation_is_locked_once_and_after_the_monitor_is_started()
+    {
+        using var coordinator = CreateIdleCoordinator();
+
+        coordinator.Start();
+        coordinator.Start();
+
+        for (var tick = 0; tick < 3; tick++)
+        {
+            Pass(ReminderCoordinator.DefaultLockedStartRefresh);
+            _timer.RaiseTick();
+        }
+
+        Assert.Equal(1, _monitor.LockedReadCount);
+        Assert.False(_monitor.AskedBeforeStarted);
+    }
+
+    /// <summary>
+    /// The question is a call into another process, so a start behind a lock asks it at the
+    /// pace of the refresh, not on every tick.
+    /// </summary>
+    [Fact]
+    public void R123_After_a_start_behind_a_lock_the_question_is_asked_again_once_per_refresh()
+    {
+        _monitor.LockState = SessionLockState.Locked;
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        Assert.Equal(1, _monitor.LockedReadCount);
+
+        Pass(ReminderCoordinator.DefaultLockedStartRefresh - TimeSpan.FromSeconds(1));
+        _timer.RaiseTick();
+        Assert.Equal(1, _monitor.LockedReadCount);
+
+        Pass(TimeSpan.FromSeconds(1));
+        _timer.RaiseTick();
+        Assert.Equal(2, _monitor.LockedReadCount);
+
+        Pass(TimeSpan.FromSeconds(1));
+        _timer.RaiseTick();
+        Assert.Equal(2, _monitor.LockedReadCount);
+
+        Pass(ReminderCoordinator.DefaultLockedStartRefresh);
+        _timer.RaiseTick();
+        Assert.Equal(3, _monitor.LockedReadCount);
+
+        Assert.Empty(_presenter.Messages);
+        Assert.Equal(0, _input.ReadCount);
+        Assert.Equal(["Workstation locked at the start"], _log.Lines);
+    }
+
+    /// <summary>
+    /// The unlock of a start behind a lock is not taken on trust: Windows reports none at a
+    /// sign-in, and what it reports for a copy started there was not measured. A tick that finds the
+    /// workstation unlocked resumes without a reminder, and from there the copy is like any
+    /// other: it asks no more, and idle is measured from the resume.
+    /// </summary>
+    [Fact]
+    public void R123_A_start_behind_a_lock_that_is_found_unlocked_resumes_without_a_reminder()
+    {
+        _monitor.LockState = SessionLockState.Locked;
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+
+        Pass(TimeSpan.FromMinutes(2));
+        _monitor.LockState = SessionLockState.Unlocked;
+        _timer.RaiseTick();
+
+        Assert.Empty(_presenter.Messages);
+        Assert.Equal(TimeSpan.FromMinutes(30), coordinator.Remaining);
+        Assert.True(_timer.IsRunning);
+        Assert.Equal(["Workstation locked at the start", "Workstation found unlocked"], _log.Lines);
+
+        var asked = _monitor.LockedReadCount;
+        Pass(TimeSpan.FromMinutes(25));
+        Touch();
+        _timer.RaiseTick();
+
+        Assert.Equal(["You were away"], _presenter.Messages);
+        Assert.Equal(asked, _monitor.LockedReadCount);
+    }
+
+    [Fact]
+    public void R123_An_unlock_heard_after_the_workstation_was_found_unlocked_is_an_unlock_like_any_other()
+    {
+        _monitor.LockState = SessionLockState.Locked;
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        Pass(ReminderCoordinator.DefaultLockedStartRefresh);
+        _monitor.LockState = SessionLockState.Unlocked;
+        _timer.RaiseTick();
+
+        Pass(TimeSpan.FromSeconds(1));
+        _monitor.RaiseUnlocked();
+
+        Assert.Equal(["Welcome back"], _presenter.Messages);
+        Assert.Equal(TimeSpan.FromMinutes(30), coordinator.Remaining);
+        Assert.Equal(
+            [
+                "Workstation locked at the start",
+                "Workstation found unlocked",
+                "Workstation unlocked",
+                "Unlock reminder shown: Welcome back",
+            ],
+            _log.Lines);
+    }
+
+    /// <summary>
+    /// A state Windows cannot give is not a lock: the copy starts as it did before it asked.
+    /// </summary>
+    [Fact]
+    public void R123_A_start_that_cannot_tell_whether_it_is_locked_starts_as_on_an_unlocked_desktop()
+    {
+        _monitor.LockState = SessionLockState.Unknown;
+        using var coordinator = CreateIdleCoordinator();
+
+        coordinator.Start();
+
+        Assert.Equal(TimeSpan.FromMinutes(30), coordinator.Remaining);
+        Assert.True(_timer.IsRunning);
+        Assert.Equal(1, _input.ReadCount);
+        Assert.Empty(_log.Lines);
+    }
+
+    /// <summary>
+    /// Only a plain "unlocked" ends the wait. Of the hundreds of questions of a long lock, one
+    /// that Windows cannot answer must not start the countdown and the reading of input behind
+    /// it, which is the fault the wait exists for.
+    /// </summary>
+    [Fact]
+    public void R123_After_a_start_behind_a_lock_an_answer_that_cannot_tell_is_not_an_unlock()
+    {
+        _monitor.LockState = SessionLockState.Locked;
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+
+        Pass(ReminderCoordinator.DefaultLockedStartRefresh);
+        _monitor.LockState = SessionLockState.Unknown;
+        _timer.RaiseTick();
+
+        Assert.Null(coordinator.Remaining);
+        Assert.Equal(0, _input.ReadCount);
+        Assert.Equal(["Workstation locked at the start"], _log.Lines);
+
+        Pass(ReminderCoordinator.DefaultLockedStartRefresh);
+        _monitor.LockState = SessionLockState.Locked;
+        _timer.RaiseTick();
+
+        Assert.Null(coordinator.Remaining);
+        Assert.Equal(3, _monitor.LockedReadCount);
+
+        Pass(ReminderCoordinator.DefaultLockedStartRefresh);
+        _monitor.LockState = SessionLockState.Unlocked;
+        _timer.RaiseTick();
+
+        Assert.Equal(TimeSpan.FromMinutes(30), coordinator.Remaining);
+        Assert.Empty(_presenter.Messages);
+    }
+
+    /// <summary>
+    /// The stamp of the last question is compared as the coordinator's other stamps are: one
+    /// ahead of the clock is stale. A clock set back during the wait must not hold the next
+    /// question up until the clock has caught up with the stamp.
+    /// </summary>
+    [Fact]
+    public void R123_After_a_start_behind_a_lock_the_question_is_asked_again_after_the_clock_moved_back()
+    {
+        _monitor.LockState = SessionLockState.Locked;
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+
+        _clock.Advance(-TimeSpan.FromHours(1));
+        _timer.RaiseTick();
+
+        Assert.Equal(2, _monitor.LockedReadCount);
+
+        _monitor.LockState = SessionLockState.Unlocked;
+        Pass(ReminderCoordinator.DefaultLockedStartRefresh);
+        _timer.RaiseTick();
+
+        Assert.Equal(TimeSpan.FromMinutes(30), coordinator.Remaining);
+    }
+
+    [Fact]
+    public void R112_A_start_behind_a_lock_is_logged()
+    {
+        _monitor.LockState = SessionLockState.Locked;
+        using var coordinator = CreateIdleCoordinator();
+
+        coordinator.Start();
+        _monitor.RaiseUnlocked();
+
+        Assert.Equal(
+            ["Workstation locked at the start", "Workstation unlocked", "Unlock reminder shown: Welcome back"],
+            _log.Lines);
+    }
+
+    /// <summary>
+    /// A lock heard while a start behind a lock still waits is that same lock: it landed while
+    /// the copy was starting. It has its line, and a lock that is heard will have its unlock
+    /// heard, so the asking ends and the timer with it.
+    /// </summary>
+    [Fact]
+    public void R112_A_lock_heard_after_a_start_behind_a_lock_adds_no_second_line()
+    {
+        _monitor.LockState = SessionLockState.Locked;
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+
+        _monitor.RaiseLocked();
+
+        Assert.Equal(["Workstation locked at the start"], _log.Lines);
+        Assert.False(_timer.IsRunning);
+
+        var asked = _monitor.LockedReadCount;
+        Pass(TimeSpan.FromMinutes(1));
+        _timer.RaiseTick();
+        Assert.Equal(asked, _monitor.LockedReadCount);
+
+        _monitor.RaiseUnlocked();
+
+        Assert.Equal(
+            ["Workstation locked at the start", "Workstation unlocked", "Unlock reminder shown: Welcome back"],
+            _log.Lines);
+    }
+
+    /// <summary>
+    /// With both reminders off no timer runs (R-125), except for a start behind a lock: left
+    /// suspended, a countdown switched on later would never start.
+    /// </summary>
+    [Fact]
+    public void R125_A_start_behind_a_lock_runs_the_timer_until_the_workstation_is_found_unlocked()
+    {
+        _monitor.LockState = SessionLockState.Locked;
+        using var coordinator = CreateIdleCoordinator(IdleSettings with { PeriodicEnabled = false, IdleEnabled = false });
+
+        coordinator.Start();
+        Assert.True(_timer.IsRunning);
+
+        Pass(ReminderCoordinator.DefaultLockedStartRefresh);
+        _monitor.LockState = SessionLockState.Unlocked;
+        _timer.RaiseTick();
+        Assert.False(_timer.IsRunning);
+
+        coordinator.ApplySettings(IdleSettings);
+        Assert.Equal(TimeSpan.FromMinutes(30), coordinator.Remaining);
+    }
+
+    [Fact]
+    public void R125_A_start_behind_a_lock_runs_the_timer_until_the_unlock_is_heard()
+    {
+        _monitor.LockState = SessionLockState.Locked;
+        using var coordinator = CreateIdleCoordinator(IdleSettings with { PeriodicEnabled = false, IdleEnabled = false });
+
+        coordinator.Start();
+        Assert.True(_timer.IsRunning);
+
+        _monitor.RaiseUnlocked();
+        Assert.False(_timer.IsRunning);
+    }
+
     [Fact]
     public void R124_A_return_from_idle_closes_an_open_periodic_reminder_and_shows_its_own()
     {
@@ -2324,6 +2680,27 @@ public class ReminderCoordinatorTests
         public bool Started { get; private set; }
 
         public bool Disposed { get; private set; }
+
+        private SessionLockState _lockState = SessionLockState.Unlocked;
+
+        /// <summary>How often the coordinator asked whether the workstation is locked.</summary>
+        public int LockedReadCount { get; private set; }
+
+        /// <summary>Whether it ever asked before <see cref="Start"/> had been called.</summary>
+        public bool AskedBeforeStarted { get; private set; }
+
+        /// <summary>What the monitor answers when asked what the session is now.</summary>
+        public SessionLockState LockState
+        {
+            get
+            {
+                LockedReadCount++;
+                AskedBeforeStarted |= !Started;
+                return _lockState;
+            }
+
+            set => _lockState = value;
+        }
 
         public event EventHandler? Unlocked;
 

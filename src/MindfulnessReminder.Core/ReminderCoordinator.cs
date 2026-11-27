@@ -71,6 +71,17 @@ public sealed class ReminderCoordinator : IDisposable
     /// </summary>
     public static readonly TimeSpan DefaultActivityRefresh = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// How often a copy that was started behind a lock asks whether the workstation is still
+    /// locked, until an unlock or a lock is heard (R-123).
+    ///
+    /// Not the tick interval either. The question is a call into another process, 2 to 30
+    /// milliseconds when measured on 2026-11-27, which is nothing every ten seconds and
+    /// wasteful every one; and a copy that resumes ten seconds after an unlock nobody
+    /// reported has lost nothing (ADR 0094).
+    /// </summary>
+    public static readonly TimeSpan DefaultLockedStartRefresh = TimeSpan.FromSeconds(10);
+
     private readonly ISessionMonitor _monitor;
     private readonly IReminderPresenter _presenter;
     private readonly IPeriodicTimer _timer;
@@ -117,6 +128,19 @@ public sealed class ReminderCoordinator : IDisposable
     /// </summary>
     private DateTimeOffset? _heldSince;
     private ReminderSuppression _heldReason;
+
+    /// <summary>
+    /// Whether the copy was started behind a lock and has heard neither an unlock nor a lock
+    /// since. While it is true the unlock is not taken on trust: the timer runs, and a tick
+    /// asks the monitor again every <see cref="DefaultLockedStartRefresh"/> (R-123).
+    /// </summary>
+    private bool _startedLocked;
+
+    /// <summary>
+    /// When the monitor was last asked whether the workstation is locked; <c>null</c> once
+    /// nothing asks any more.
+    /// </summary>
+    private DateTimeOffset? _lockAskedAt;
 
     private bool _started;
     private bool _disposed;
@@ -183,8 +207,9 @@ public sealed class ReminderCoordinator : IDisposable
     }
 
     /// <summary>
-    /// Raised whenever the time to the next reminder may have changed -- on every tick, and
-    /// on anything that restarts or stops the countdown. The App turns it into the tray
+    /// Raised whenever the time to the next reminder may have changed -- on every tick but
+    /// those of a start behind a lock that find it still locked, and on anything that restarts
+    /// or stops the countdown. The App turns it into the tray
     /// tooltip; it carries no text, because the coordinator has no opinion on wording.
     /// </summary>
     public event EventHandler? CountdownChanged;
@@ -212,7 +237,10 @@ public sealed class ReminderCoordinator : IDisposable
 
     /// <summary>
     /// Subscribes to and starts the session monitor, subscribes to the timer, and starts the
-    /// countdown and the measuring of idle, which raises <see cref="CountdownChanged"/>. Calling it again does nothing;
+    /// countdown and the measuring of idle, which raises <see cref="CountdownChanged"/>. When
+    /// the monitor says the workstation is locked, neither starts: the start is as a lock that
+    /// has just arrived, the unlock starts both, and until it is heard the timer ticks to ask
+    /// whether the workstation is still locked (R-123). Calling it again does nothing;
     /// calling it after <see cref="Dispose"/> throws <see cref="ObjectDisposedException"/>.
     /// </summary>
     public void Start()
@@ -230,10 +258,30 @@ public sealed class ReminderCoordinator : IDisposable
 
         _timer.Tick += OnTick;
 
+        // Windows starts the Run entries of a session it signed in and locked by itself, as
+        // after a restart for an update, and no lock event comes for a lock that was there
+        // first. Without this the countdown would run, and reminders open, behind it. Asked
+        // after the monitor is started, so that an unlock between the two is still heard. An
+        // answer that cannot tell is not a lock: the copy starts as it always did.
+        if (_monitor.LockState == SessionLockState.Locked)
+        {
+            _schedule.Suspend();
+            _startedLocked = true;
+            _lockAskedAt = _clock.UtcNow;
+            _log.Write(DecisionLog.StartedLocked);
+        }
+
         // The countdown starts with the app, which on a machine that launches this from the
-        // Run key is as soon after boot as the requirement can mean.
+        // Run key is as soon after boot as the requirement can mean. Behind a lock nothing is
+        // counted and nothing is read: Restart sets no deadline while suspended, and the
+        // measuring of idle starts at the unlock.
         _schedule.Restart(_clock.UtcNow);
-        ResetIdle();
+
+        if (!_schedule.IsSuspended)
+        {
+            ResetIdle();
+        }
+
         SyncTimer();
 
         _started = true;
@@ -302,27 +350,7 @@ public sealed class ReminderCoordinator : IDisposable
     /// </summary>
     internal void HandleUnlock()
     {
-        // The countdown restarts on EVERY unlock, before anything decides whether a window
-        // appears. The debounce and the already-showing check below are about windows, not
-        // about the schedule, and letting either of them skip this would leave a deadline
-        // set before a lock that may have lasted hours.
-        _schedule.Resume(_clock.UtcNow);
-        _log.Write(DecisionLog.Unlocked);
-
-        // Nothing was read behind the lock, and whatever stretch was running before it is the
-        // unlock reminder's business now, not the idle one's: the measuring starts here, and
-        // the keys pressed at the lock screen are not reported by the first tick.
-        ResetIdle();
-
-        // Cleared here rather than further down, because every path out of this method has
-        // just been given a whole fresh interval: whatever was being waited on is gone, and
-        // the branches below return early often enough that clearing it in each would be a
-        // rule kept in four places. It is set again a few lines down if the user is busy.
-        Suppression = ReminderSuppression.None;
-        ClearHold();
-
-        SyncTimer();
-        CountdownChanged?.Invoke(this, EventArgs.Empty);
+        ResumeFromLock(DecisionLog.Unlocked);
 
         // The unlock reminder's own switch, and it sits HERE: after the schedule has been
         // restarted, because that belongs to the periodic reminder, and before anything to
@@ -370,6 +398,84 @@ public sealed class ReminderCoordinator : IDisposable
         }
 
         ShowReturnReminder(ReminderKind.Idle, Settings.IdleMessage, openOneJustClosed);
+    }
+
+    /// <summary>
+    /// What the end of a lock does before any window is thought of, whether the unlock was
+    /// heard or the workstation was found unlocked: the countdown gets a whole interval, the
+    /// measuring of idle starts anew, a reminder that was being held back is forgotten, the
+    /// timer is put right and <see cref="CountdownChanged"/> is raised.
+    /// </summary>
+    /// <param name="line">
+    /// The line for the log: <see cref="DecisionLog.Unlocked"/> for an unlock that was heard,
+    /// <see cref="DecisionLog.FoundUnlocked"/> for one that was found.
+    /// </param>
+    private void ResumeFromLock(string line)
+    {
+        // Heard or found, the lock of a start behind one is over: nothing asks any more.
+        _startedLocked = false;
+        _lockAskedAt = null;
+
+        // The countdown restarts on EVERY unlock, before anything decides whether a window
+        // appears. The debounce and the already-showing check are about windows, not about
+        // the schedule, and letting either of them skip this would leave a deadline set
+        // before a lock that may have lasted hours.
+        _schedule.Resume(_clock.UtcNow);
+        _log.Write(line);
+
+        // Nothing was read behind the lock, and whatever stretch was running before it is the
+        // unlock reminder's business now, not the idle one's: the measuring starts here, and
+        // the keys pressed at the lock screen are not reported by the first tick.
+        ResetIdle();
+
+        // Cleared here rather than by the callers, because every path from here has just been
+        // given a whole fresh interval: whatever was being waited on is gone. It is set again
+        // by the unlock reminder if the user is busy.
+        Suppression = ReminderSuppression.None;
+        ClearHold();
+
+        SyncTimer();
+        CountdownChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// What a tick behind a lock does, and it does it only for a start behind a lock that has
+    /// heard neither an unlock nor a lock since: every <see cref="DefaultLockedStartRefresh"/>
+    /// it asks the monitor what the session is, and when the answer is
+    /// <see cref="SessionLockState.Unlocked"/> it resumes as an unlock does, without the unlock
+    /// reminder; an answer that cannot tell changes nothing (R-123). After a lock that was
+    /// heard it does nothing.
+    /// </summary>
+    private void AskAfterLockedStart()
+    {
+        if (!_startedLocked)
+        {
+            return;
+        }
+
+        var now = _clock.UtcNow;
+
+        if (_lockAskedAt is { } asked && IsWithin(now, asked, DefaultLockedStartRefresh))
+        {
+            return;
+        }
+
+        _lockAskedAt = now;
+
+        // Only a plain "unlocked" ends the wait. An answer that cannot tell is not one: of the
+        // hundreds of questions of a long lock a single failed call would otherwise start the
+        // countdown and the reading of input behind the lock, the fault the wait exists for.
+        if (_monitor.LockState != SessionLockState.Unlocked)
+        {
+            return;
+        }
+
+        // No unlock was heard for this lock, and it is over. Windows reports no unlock at a
+        // sign-in, and what it reports for a copy started there was not measured, so the copy
+        // does not wait for an event that may not come. No reminder: when the workstation was
+        // unlocked is not known, only that it was within the last refresh, and an unlock that
+        // is still on its way brings its own.
+        ResumeFromLock(DecisionLog.FoundUnlocked);
     }
 
     /// <summary>
@@ -467,12 +573,26 @@ public sealed class ReminderCoordinator : IDisposable
     /// <summary>
     /// What a lock does: the countdown is suspended and the timer stopped until the unlock.
     /// Nothing is shown on a lock, and an idle reminder shown within the debounce before it is
-    /// closed: the input that brought it was the one that locked the workstation (R-123).
+    /// closed: the input that brought it was the one that locked the workstation (R-123). A
+    /// lock heard after a start behind a lock writes no line: it is the lock of that start.
     /// </summary>
     internal void HandleLock()
     {
         _schedule.Suspend();
-        _log.Write(DecisionLog.Locked);
+
+        // A lock heard while a start behind a lock still waits is that same lock: it landed
+        // while the copy was starting, or Windows reported it late. It has its line. And a
+        // lock that is heard will have its unlock heard, so the asking ends here, and
+        // SyncTimer below stops the timer that ran for it.
+        if (_startedLocked)
+        {
+            _startedLocked = false;
+            _lockAskedAt = null;
+        }
+        else
+        {
+            _log.Write(DecisionLog.Locked);
+        }
 
         // A tick can see the Win+L, or the mouse move that ends a screen saver into a lock,
         // before the lock arrives. After a long read without input that is a return on the
@@ -504,7 +624,9 @@ public sealed class ReminderCoordinator : IDisposable
     }
 
     /// <summary>
-    /// What a tick does. The last input is read first: one that ends a stretch of the idle
+    /// What a tick does. Behind a lock it reads and shows nothing, and after a start behind
+    /// one it asks whether the workstation is still locked (<see cref="AskAfterLockedStart"/>,
+    /// R-123). Otherwise the last input is read first: one that ends a stretch of the idle
     /// minutes or more is a return from idle, and that is all the tick then does
     /// (<see cref="HandleIdleReturn"/>). Otherwise, once the deadline has passed, the periodic
     /// reminder is shown, or the one already open is raised; if what the user is in the middle
@@ -515,6 +637,16 @@ public sealed class ReminderCoordinator : IDisposable
     /// </summary>
     internal void HandleTick()
     {
+        // Behind a lock nothing is read and nothing is shown, and what the lock left for the
+        // first tick after the unlock stays as it left it. After a lock that was heard the
+        // timer is stopped, so no tick is expected at all; after a start behind a lock it
+        // runs, for the one question asked here.
+        if (_schedule.IsSuspended)
+        {
+            AskAfterLockedStart();
+            return;
+        }
+
         // Looked at before the tick does anything to the window, and kept for the next tick
         // after it has: a reminder that was there a second ago and is not now was closed by
         // whoever is at the keyboard.
@@ -742,13 +874,15 @@ public sealed class ReminderCoordinator : IDisposable
     /// <summary>
     /// The timer runs only while there is something to count or to watch for: the countdown,
     /// or, with the idle reminder on, the next input (R-125). With both off, or the workstation
-    /// locked, a tick would have nothing to decide and nothing to redraw.
+    /// locked, a tick would have nothing to decide and nothing to redraw. The one exception is
+    /// a start behind a lock, whatever the switches: its ticks ask whether the workstation is
+    /// still locked, until an unlock or a lock is heard (R-123).
     /// </summary>
     private void SyncTimer()
     {
         var watchesForIdle = _input is not null && Settings.IdleEnabled && !_schedule.IsSuspended;
 
-        if (_schedule.IsCountingDown || watchesForIdle)
+        if (_schedule.IsCountingDown || watchesForIdle || _startedLocked)
         {
             _timer.Start();
         }

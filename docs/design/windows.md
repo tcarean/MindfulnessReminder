@@ -28,6 +28,16 @@ Esc still closes it, and so does a click on Close; Alt+F4 and the system menu's 
 nobody presses mid-sentence, close it as they close any window. If another key ever turns out
 to be likely mid-sentence, the same handler is the place.
 
+`OnKeyDown` marks the Esc handled before it closes the window. An Esc left unhandled goes on,
+once every handler has run, to WPF's search for a cancel button, and by then the reminder is
+gone and the active window is the one behind it. Measured on 2026-11-27 with a throwaway
+program that put an Esc through the input manager: with the focus in `UnlockMessageBox` of a
+Settings window behind the reminder, it ended on `CancelButton`, where the next Space or Enter
+would have closed Settings and lost the edits; with About behind, on its `CloseButton`. With
+the key handled the focus is back in the box, and on the About window itself, as after a
+`Close()` with no key. The same program shows Space and Enter leaving the reminder open and
+Esc closing it.
+
 See ADR 0060 and ADR 0081; About's own reasons are ADR 0066.
 
 **The scale the windows are drawn at.** The process is per-monitor DPI aware, declared in

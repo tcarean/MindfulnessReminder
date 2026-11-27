@@ -22,7 +22,9 @@ using MindfulnessReminder.Core;
 namespace MindfulnessReminder.App;
 
 /// <summary>
-/// Lock and unlock detection through <see cref="SystemEvents.SessionSwitch"/>.
+/// Lock and unlock detection through <see cref="SystemEvents.SessionSwitch"/>, which reports
+/// changes only; whether the session is locked at this moment is asked of
+/// <see cref="WindowsSessionLock"/>.
 ///
 /// Every notification is passed on through the WPF dispatcher, so the coordinator hears it on
 /// the UI thread, whichever thread SystemEvents raised it on.
@@ -47,6 +49,9 @@ internal sealed class SystemEventsSessionMonitor : ISessionMonitor
     public event EventHandler? Unlocked;
 
     public event EventHandler? Locked;
+
+    /// <inheritdoc/>
+    public SessionLockState LockState => WindowsSessionLock.Read();
 
     /// <summary>
     /// Starts raising <see cref="Unlocked"/> and <see cref="Locked"/>. Calling it again does
