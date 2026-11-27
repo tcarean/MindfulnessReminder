@@ -276,3 +276,22 @@ is at most 12 characters). Two text findings, checked here:
 
 Six rounds have run, so the loop ends here: the fixes of round 6 are two comments, reviewed by
 no seventh round.
+
+## What deviated from the plan
+
+- The probe grew past FlatCheck's. The plan had the folder, a probe file and the newest file;
+  the reviews made it open every file of the log (`LogFiles`, which replaced `NewestLog`) with
+  NLog's own share mode, and a folder that is not a full path is never used.
+- The layout's exception part is `${exception:format=ToString:flattenException=false}`, not
+  FlatCheck's `format=ToString`, so an `AggregateException` is written whole (round 1).
+- The file's name is the constant `MindfulnessReminder.log`, not FlatCheck's executable-name
+  rule: this application has one executable, and the probe and the tests name the same file.
+- Tests beyond the plan's list, each from a review: an aggregate exception, a read-only plain
+  file beside rolled ones, a read-only rolled file between them, a second copy while the first
+  holds the file, a reader sharing writes, a file another program writes, relative folders.
+- `CLAUDE.md`'s refresh steps now copy `artifacts/<version>/` out before starting it, from the
+  owner's word that the copy will no longer run from `artifacts/`. The `/wrap-up` skill's own
+  sentence about the refresh still says to start it in `artifacts/<version>/`; it is a process
+  file and was left for the owner (below the merge proposal).
+- Not done here, as planned: a tray start of the branch's build, which would repair the
+  auto-start entry to it (R-006). The owner looks at the log in their own copy after the merge.
