@@ -168,8 +168,9 @@ commits have their hashes:
   ADR 0096 for CR-04, each in the commit of its fix. ADR 0096 supersedes part of ADR 0072, and
   both sides of a supersession have to be committed with the code that makes it true.
 - CR-05: the owner locked the workstation at 08:54:14, by the tray copy's log. The sampler's
-  first reading is of 08:54:18, so its process was started behind the lock, which is the case
-  the fix is for: 26 readings locked, 16 unlocked, and three unlocked readings from 08:36.
+  first reading, which it takes as it starts, is of 08:54:18, so that reading was taken behind
+  the lock, which is the case the fix is for: 26 readings locked, 16 unlocked, and three
+  unlocked readings from 08:36.
 - **The probe ran the application's real start-up, which the plan said it would not.** Its
   `crash` mode, and a control added beside it, constructed `App`. WPF's `Application`
   constructor queues the Startup callback, whether or not `Run` is called, so `App.OnStartup`
@@ -213,6 +214,8 @@ them a fault it could show. What became of each, in `240f348` unless another pla
   questions and notes one asked before its `Start`;
   `R123_Start_asks_whether_the_workstation_is_locked_once_and_after_the_monitor_is_started`
   failed with a second read put in before `_monitor.Start()` (`Expected: 1`, `Actual: 2`).
+  That fault shows the "once" half only; the "after the monitor is started" half was shown in
+  the second review, below.
 - **A lock that lands while the copy starts was logged twice.** A lock heard while a start
   behind a lock still waits writes no line and ends the asking.
 - **The adapter threw where its contract says "not locked"** when the function cannot be
@@ -234,3 +237,46 @@ One test written on this branch changed with the safety net:
 `R123_A_start_behind_a_lock_counts_and_reads_nothing_until_the_unlock` expected the timer
 stopped after a start behind a lock and now expects it running, because R-123 changed first.
 No test that was on `main` changed.
+
+## The second review of the branch (2026-11-27)
+
+The owner then asked for one more review, by a subagent, of the fixes of the first alone
+(`240f348` and `857788d`). It was given the code, the rows and the rules, not the author's
+conclusions, and was allowed to read and to run the tests. It reported eight things, each
+followed in the code before anything was changed. All are in `8955dcd`:
+
+- **A question that cannot be answered ended the wait.** The safety net asked a yes or no, and
+  the adapter said "no" for a failed call and for a state Windows does not know as well as for
+  "unlocked". One such answer in the hundreds of a long lock would have resumed behind the
+  lock. `ISessionMonitor.LockState` now has three answers, and only `Unlocked` ends the wait;
+  at a start `Unknown` is not a lock. Red before the change:
+  `R123_After_a_start_behind_a_lock_an_answer_that_cannot_tell_is_not_an_unlock` (`Expected:
+  null`, `Actual: 00:30:00`). ADR 0094, still on the branch, was rewritten for it.
+- **A test that did not prove its name.**
+  `R123_An_unlock_heard_after_the_workstation_was_found_unlocked_is_an_unlock_like_any_other`
+  passed without the safety net. It now expects the four log lines.
+- **"Seven more tests, six of them red"** in the review file: five of the seven, and the one
+  changed test. Corrected there.
+- **The comment of `ISessionMonitor.IsLocked` still said "asks once".** Rewritten with the
+  member.
+- **Four sentences the safety net had made false**: two in `periodic-reminder.md` (the times
+  the coordinator keeps, now four; what every tick reads), R-021 and R-027, and the comment of
+  `CountdownChanged`. The first of them is also an item of CR-21, which is noted there.
+- **Nothing pinned the question after the clock is set back.** A test does, and it fails with
+  the stamp compared by subtraction (`Expected: 2`, `Actual: 1`).
+- **Two statements that said more than was measured.** "A process started behind the lock"
+  now says what the files show, that the first reading was taken behind it. And a comment in
+  the code said that what Windows reports for a start behind a lock was not measured, where
+  the owner's log has four such starts with the unlock heard; it now says "at a sign-in".
+- **ADR 0096 spoke of "the active window"** where only Settings and About are closed. It now
+  says so, and that an open reminder can still become the dialog's owner, which was not
+  measured.
+
+Three faults were put into `Start` and `AskAfterLockedStart` by hand, one at a time, and taken
+out again: the read moved before `_monitor.Start()` (`Assert.False() Failure`: the "after"
+half), a second read at the start (`Expected: 1`, `Actual: 2`: the "once" half), and the
+subtraction above. The suite is 505 tests.
+
+While this was being done the owner locked the workstation and left, at 10:32:36 by the tray
+copy's log. A run of the probe started at 10:33:06, behind that lock, read `Locked` three times
+through the three-valued function. The unlocked answer was not read through it again.

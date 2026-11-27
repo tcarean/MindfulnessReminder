@@ -35,7 +35,7 @@ first review.
 | CR-02 | S3 | `--detect` with a number too large for an `int` takes one reading, not ten minutes | fixed in `ce039f1` |
 | CR-03 | S3 | `--detect <seconds>` measures its run on the wall clock | fixed in `679255d` |
 | CR-04 | S3 | The tray menu works under the crash dialog: Exit is followed by a restart, Save stores and does not apply | fixed in `3c70ee6` |
-| CR-05 | S3 | A copy started in a locked session counts down, reads the input and shows reminders behind the lock | fixed in `2c6aab0` and `240f348` |
+| CR-05 | S3 | A copy started in a locked session counts down, reads the input and shows reminders behind the lock | fixed in `2c6aab0`, `240f348` and `8955dcd` |
 | CR-06 | S3 | When a tick sees the key that locks, the reminder that was open is gone after the unlock | open |
 | CR-07 | S4 | A tick between a lock and an unlock reads the input and can show the idle reminder | fixed in `2c6aab0` |
 | CR-08 | S4 | `Suppression` cleared at an unlock and at a return from idle is pinned by no test | open |
@@ -62,9 +62,11 @@ An entry not marked is open, and a fix session takes the first open one in "Sugg
 first five to be fixed in one session; CR-01 to CR-05 were, and CR-07 with CR-05, as its entry
 asks (`docs/plans/2026-11-27-fix-the-first-five-findings-of-the-second-review.md`). The owner
 made the choices CR-02 and CR-04 left open (ADR 0095, ADR 0096) and left Q8 open. A review of
-that branch the same day found ten things, none of them a fault it could show; what became of
-each is in the plan, under "The review of the branch", and the one that changed code is in
-CR-05's status (`240f348`). It also left one more unverified claim, U8. The next open entry is
+that branch the same day found ten things, none of them a fault it could show, and a second
+review, of the fixes of the first alone, found eight more, one of them a hole in those fixes.
+What became of each is in the plan, under "The review of the branch" and "The second review of
+the branch", and what changed code is in CR-05's status (`240f348`, `8955dcd`). The first also
+left one more unverified claim, U8. The next open entry is
 CR-06, which waits for the owner's choice.
 
 **No S1 and no S2 was found.** For a workstation that is unlocked when the copy starts, the five
@@ -263,26 +265,42 @@ either says "to be observed in the owner's copy".
   checked against the documentation (`WTSQuerySessionInformation` with `WTSSessionInfoEx` is
   the candidate). The Core half is a test on `FakeSessionMonitor` given a state; the adapter is
   looked at by starting a copy while locked. One fix task with CR-07.
-- Status: fixed in `2c6aab0` and `240f348` (2026-11-27), with CR-07. `ISessionMonitor.IsLocked`
-  is read once by `Start`, after the monitor is started; a start that finds the workstation
+- Status: fixed in `2c6aab0`, `240f348` and `8955dcd` (2026-11-27), with CR-07. The monitor is
+  asked what the session is (`ISessionMonitor.LockState`; a yes or no, `IsLocked`, until
+  `8955dcd`), once by `Start`, after the monitor is started; a start that finds the workstation
   locked suspends the schedule, reads no input and writes `Workstation locked at the start`
   (R-123, R-112, R-024). The adapter asks `WTSQuerySessionInformationW` for `WTSSessionInfoEx`
   (`WindowsSessionLock`, ADR 0094). Checked against Microsoft's pages, and measured with the
   owner locking the workstation, by a throwaway program that called the adapter's own function
   once a second: `SessionFlags` 1 while unlocked, 0 in each of the 26 readings of the lock, 1
-  again after the unlock. The tray copy's log has that lock at 08:54:14 and the first of the 26
-  readings is of 08:54:18, by a process started for the run, so behind the lock. Four tests,
+  again after the unlock. The tray copy's log has that lock at 08:54:14, and the first of the 26
+  readings, which the program takes as it starts, is of 08:54:18: that reading was taken behind
+  the lock. Four tests,
   red before the fix; the one of this entry's scenario, a periodic reminder due behind the lock
   and then the first key of the PIN, with the unlock reminder off, gave `Collection: ["Look
   away from the screen", "You were away"]` where nothing is expected.
   `240f348` came of the review of the branch, which found that `2c6aab0` left a start behind a
   lock waiting for an unlock event and nothing else, where nobody had measured what Windows
   reports at a sign-in. The owner chose a safety net: until an unlock or a lock is heard, the
-  timer runs and a tick asks `IsLocked` again every ten seconds, the question costing 2 to 30
-  ms a call when measured; a tick that finds the workstation unlocked resumes without a
-  reminder and writes `Workstation found unlocked`. Seven more tests, six of them red before
-  it. The same commit has a lock heard during such a start write no second line, and the
-  adapter read "not locked" when the function cannot be called. Left for the owner: the log of
+  timer runs and a tick asks again every ten seconds, the question costing 2 to 30 ms a call
+  when measured; a tick that finds the workstation unlocked resumes without a reminder and
+  writes `Workstation found unlocked`. Seven more tests. Five of them were red before it, and
+  so was the one test of `2c6aab0` that had expected the timer stopped; the other two were
+  green before it, one a pin of the order of the read and one that proved nothing until
+  `8955dcd` had it look at the log. The same commit has a lock heard during such a start write
+  no second line, and the adapter read "not locked" when the function cannot be called.
+  `8955dcd` came of a second review, of `240f348` alone, by a reviewer with a clean context. It
+  found that the yes or no asked every ten seconds had "no" for a failed call and for a state
+  Windows does not know as well, so that one such answer in a long lock ended the wait behind
+  it: CR-05 again. The answer is now one of three, and only `Unlocked` ends the wait; `Unknown`
+  is not a lock at a start and not an unlock afterwards. Three more tests: the one of an answer
+  that cannot tell was red before the change (`Expected: null`, `Actual: 00:30:00`), the other
+  two pin what already held. Three faults put in by hand and taken out again show the pins: the
+  read moved before the monitor's start (`Assert.False() Failure`), a second read at the start
+  (`Expected: 1`, `Actual: 2`), and the stamp of the last question compared by subtraction
+  after the clock was set back an hour (`Expected: 2`, `Actual: 1`). The three-valued function
+  read `Locked` three times, 10:33:06 to 10:33:08, from a process started behind a lock the
+  tray copy's log has at 10:32:36; `Unlocked` was not read through it again. Left for the owner: the log of
   their copy after the next start behind a lock has `Workstation locked at the start`, no
   reminder line before the unlock, and shows whether `Workstation found unlocked` ever comes
   without `Workstation unlocked` after it. Not measured: a remote session, a sign-in.
@@ -606,7 +624,11 @@ the fault named, then green against the code as it is.
 - Confirmed by: reading each passage.
 - Direction: the notes are corrected in place. The two records change as ADR 0024 allows: a
   status line and a `Supersedes` line for 0067 and 0072, a dated note for 0042.
-- Status: open.
+- Status: open. One sentence of it was corrected on 2026-11-27 with CR-05 (`8955dcd`), which
+  added a fourth time to it: `docs/design/periodic-reminder.md` now names the four times the
+  coordinator keeps. The rest of that note's passages, the other notes and the two records are
+  as the entry found them; ADR 0072's status now names ADR 0096 for one part (CR-04), which is
+  not the correction this entry asks for.
 
 ### CR-22. Comments that are no longer true
 
@@ -867,7 +889,7 @@ By severity, then by what unblocks what. Each line is one task.
 
 1. CR-01: one line and the probe again. Nothing to decide. Done on 2026-11-27 (`63e8678`).
 2. CR-05 with CR-07, after a sentence for R-123: the one finding whose premise is in the
-   owner's log. Done on 2026-11-27 (`2c6aab0`, `240f348`).
+   owner's log. Done on 2026-11-27 (`2c6aab0`, `240f348`, `8955dcd`).
 3. CR-02 with CR-03: the two faults of `--detect`; CR-02 after the owner's choice. Done on
    2026-11-27 (`ce039f1`, `679255d`).
 4. CR-04, with Q8 decided beside it: both are about the crash dialog. CR-04 done on 2026-11-27
