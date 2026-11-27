@@ -169,7 +169,7 @@ escapes, and the notice matches NLog's `LICENSE.txt` at 6.2.2. Five findings, ea
 
 ### Round 2, of `c48b23c` (the fixes of round 1 alone)
 
-The four fixes do what they claim, against NLog 6.2.2's source and in copies of both commits:
+The five fixes do what they claim, against NLog 6.2.2's source and in copies of both commits:
 with `d7d149c`'s `LogSetup.cs` the new tests fail (both aggregate cases and the read-only plain
 file), the strengthened restart test fails under `ArchiveOldFileOnStartup = true` where its old
 version passed, and with the fix 528 of 528 pass. `flattenException` is read only for an
@@ -190,3 +190,23 @@ Four findings, checked here:
    probe opens both.
 4. `LogSetup.Build`'s comment said the target shares the file "for reading alone"; it shares it
    for reading and deleting.
+
+### Round 3, of `510617f` (the fixes of round 2 alone)
+
+The new test of a second copy is sound: with `KeepFileOpen = false` in a copy it alone fails
+(`Assert.True() Failure` at `Assert.True(second.FellBack)`), it has no timing dependency (the
+target is synchronous, `OpenFileCacheTimeout` is 0), and 200 runs, eight at a time, gave no
+failure. The start line's new note is true wherever the fallback is taken, and R-111, the code
+and the test agree word for word; the share mode is as the comment now says (NLog's
+`CreateFileStream`: `FileShare.Read`, and `Delete` by default). One finding, checked here:
+
+1. "NLog goes on in the plain file while it is not empty and below the limit" is NLog's choice
+   at a start only; before each write it rolls a file of the limit less one byte, and then opens
+   the rolled files from `_01` until one is not full. Measured by the reviewer at the real limit:
+   a plain file of 1048575 bytes beside `_03` sent the line into a new `_01`. With a read-only
+   full `_01` in that state the probe of the plain and the newest file passed and the lines were
+   lost. Fixed by not restating NLog's rule: the probe opens every file of the log
+   (`LogFiles`, which replaces `NewestLog`), and the texts say which file NLog opens depends on
+   the sizes. `R110_A_read_only_rolled_file_between_the_plain_and_the_newest_one_sends_the_log_to_the_fallback`,
+   red before (`Expected: True`, `Actual: False`). Also corrected: round 2's record said "four
+   fixes" for round 1's five.

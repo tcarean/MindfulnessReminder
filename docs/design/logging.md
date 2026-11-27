@@ -22,13 +22,15 @@ the mutex is free opens the same file. `--preview`, `--detect` and a second copy
 
 1. `ResolveFolder` takes `Logs` beside the executable when `CanWrite` passes there: it creates
    the folder, a probe file `MindfulnessReminder.probe-<pid>-<guid>.tmp` opened with
-   `DeleteOnClose`, and opens for appending each file the log may go on in, with the share mode
-   a reader leaves: `MindfulnessReminder.log` when it exists, and the newest file of the
-   rolling (`NewestLog`: the highest-numbered `MindfulnessReminder_<NN>.log`, else the plain
-   one). NLog 6.2.2 goes on in the plain file while it is not empty and below the limit, whatever rolled
-   files there are, and in the newest rolled one otherwise; the probe asks both rather than
-   repeat that rule (the review of the branch showed a read-only plain file passing a probe of
-   the rolled file alone). Without the append probe a read-only or locked file would pass and
+   `DeleteOnClose`, and opens for appending every file of the log (`LogFiles`: the plain
+   `MindfulnessReminder.log`, then each `MindfulnessReminder_<NN>.log` by number), with the share
+   mode a reader leaves. Which file NLog 6.2.2 opens at a start depends on the sizes: the plain
+   one while it is short of the limit, else the newest rolled one, and with a plain file a byte
+   or so short of it, the rolled ones in turn until one is not full. The reviews of the branch
+   found a read-only plain file passing a probe of the newest file alone, then a read-only rolled
+   file between the two passing a probe of both, so the probe opens them all and leaves the rule
+   to NLog; a read-only file NLog would not have opened costs a fallback, never a line.
+   Without the append probe a read-only or locked file would pass and
    NLog would drop every line in silence; FlatCheck's review found that. Otherwise it
    takes `%LOCALAPPDATA%\MindfulnessReminder\Logs` after the same probe, and returns it even when
    that probe fails too (NLog then drops the lines). A folder that is not a full path is never

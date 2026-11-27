@@ -160,17 +160,17 @@ public static class LogSetup
     }
 
     /// <summary>
-    /// The newest file of the rolling: the highest-numbered <c>MindfulnessReminder_&lt;NN&gt;.log</c>
-    /// when the log has rolled, else <see cref="FileName"/>. NLog goes on in this one, or in
-    /// <see cref="FileName"/> while that one is not empty and below the limit, so <see cref="CanWrite"/>
-    /// opens both.
+    /// Every file of the log in <paramref name="folder"/>: <see cref="FileName"/> when it exists,
+    /// then each <c>MindfulnessReminder_&lt;NN&gt;.log</c> by its number, so the last is the newest
+    /// of the rolling. NLog may open any of them at a start: the plain one while it is short of
+    /// the limit, and, when that one is full or nearly so, the rolled ones in turn until one is
+    /// not full. Its rule moves with its version, so <see cref="CanWrite"/> opens them all.
     /// </summary>
     /// <param name="folder">The log folder; must exist.</param>
-    /// <returns>The file's full path, or <c>null</c> when the folder has no log file yet.</returns>
-    internal static string? NewestLog(string folder)
+    /// <returns>The files' full paths, the plain one first, then the rolled ones by number; empty when the log has no file yet.</returns>
+    internal static IReadOnlyList<string> LogFiles(string folder)
     {
-        string? best = null;
-        var bestNumber = -1;
+        var rolled = new List<(int Number, string Path)>();
 
         foreach (var file in Directory.EnumerateFiles(folder, FileStem + "_*.log"))
         {
@@ -181,20 +181,21 @@ public static class LogSetup
             }
 
             var suffix = Path.GetFileNameWithoutExtension(file)[(FileStem.Length + 1)..];
-            if (int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > bestNumber)
+            if (int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
             {
-                bestNumber = number;
-                best = file;
+                rolled.Add((number, file));
             }
         }
 
-        if (best is not null)
+        var files = new List<string>();
+        var plain = Path.Combine(folder, FileName);
+        if (File.Exists(plain))
         {
-            return best;
+            files.Add(plain);
         }
 
-        var plain = Path.Combine(folder, FileName);
-        return File.Exists(plain) ? plain : null;
+        files.AddRange(rolled.OrderBy(f => f.Number).Select(f => f.Path));
+        return files;
     }
 
     /// <summary>
@@ -233,15 +234,15 @@ public static class LogSetup
 
     /// <summary>
     /// Creates <paramref name="folder"/>, a probe file in it, deleted when closed, and opens for
-    /// appending each file the log may go on in: <see cref="FileName"/> when it exists, and the
-    /// newest file of the rolling (<see cref="NewestLog"/>). A read-only or locked one would pass
-    /// the folder's probe and lose every line in silence. NLog chooses between the two by the
-    /// plain file's size; the probe asks both rather than repeat that rule. A file another copy
-    /// of the application holds open, as one in a second Windows session does, refuses too, so
-    /// that copy falls back to its own folder instead of losing its lines (ADR 0097).
+    /// appending every file of the log there (<see cref="LogFiles"/>). A read-only or locked one
+    /// would pass the folder's probe and, when NLog opens it, lose every line in silence; which
+    /// one NLog opens depends on the sizes and on its version, so the probe asks them all, at the
+    /// price of a fallback for a file NLog would not have opened. A file another copy of the
+    /// application holds open, as one in a second Windows session does, refuses too, so that copy
+    /// falls back to its own folder instead of losing its lines (ADR 0097).
     /// </summary>
     /// <param name="folder">The folder to check.</param>
-    /// <returns><c>true</c> when the folder, the probe and each file the log may go on in can all be written.</returns>
+    /// <returns><c>true</c> when the folder, the probe and every file of the log can all be written.</returns>
     private static bool CanWrite(string folder)
     {
         try
@@ -254,10 +255,7 @@ public static class LogSetup
             {
             }
 
-            var plain = Path.Combine(folder, FileName);
-            var candidates = new[] { File.Exists(plain) ? plain : null, NewestLog(folder) };
-
-            foreach (var file in candidates.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+            foreach (var file in LogFiles(folder))
             {
                 using (new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
                 {

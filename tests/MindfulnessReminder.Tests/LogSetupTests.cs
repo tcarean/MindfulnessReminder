@@ -253,7 +253,7 @@ public sealed class LogSetupTests : IDisposable
         var numbers = files.SelectMany(File.ReadAllLines).Select(l => int.Parse(l[(l.LastIndexOf(' ') + 1)..], CultureInfo.InvariantCulture)).ToList();
         Assert.Equal(Enumerable.Range(numbers[0], numbers.Count), numbers);
         Assert.Equal(199, numbers[^1]);
-        Assert.Equal(files[^1], LogSetup.NewestLog(BesideLogs));
+        Assert.Equal(files, LogSetup.LogFiles(BesideLogs));
     }
 
     /// <summary>
@@ -274,8 +274,7 @@ public sealed class LogSetupTests : IDisposable
             }
         }
 
-        var newest = LogSetup.NewestLog(BesideLogs);
-        Assert.NotNull(newest);
+        var newest = LogSetup.LogFiles(BesideLogs)[^1];
         Assert.NotEqual(Path.Combine(BesideLogs, LogSetup.FileName), newest);
         var filesBefore = KeptFiles();
         var lengthBefore = new FileInfo(newest).Length;
@@ -291,25 +290,33 @@ public sealed class LogSetupTests : IDisposable
     }
 
     /// <summary>
-    /// <see cref="LogSetup.NewestLog"/> names the newest file of the rolling. NLog itself goes on
-    /// in the plain file instead while that one is not empty and below the limit, so the probe opens both
-    /// (the test below with a read-only plain file).
+    /// <see cref="LogSetup.LogFiles"/>, the files the probe opens: the plain one first, then the
+    /// rolled ones by their number, not by their name; nothing else in the folder.
     /// </summary>
     [Fact]
-    public void R110_The_newest_file_of_the_rolling_is_the_highest_numbered_one()
+    public void R110_The_files_of_the_log_are_the_plain_one_then_the_rolled_ones_by_number()
     {
         Directory.CreateDirectory(BesideLogs);
-        Assert.Null(LogSetup.NewestLog(BesideLogs));
+        Assert.Empty(LogSetup.LogFiles(BesideLogs));
 
         File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder.log"), "x");
-        Assert.Equal(Path.Combine(BesideLogs, "MindfulnessReminder.log"), LogSetup.NewestLog(BesideLogs));
+        Assert.Equal([Path.Combine(BesideLogs, "MindfulnessReminder.log")], LogSetup.LogFiles(BesideLogs));
 
-        File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_02.log"), "x");
         File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_10.log"), "x");
+        File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_02.log"), "x");
+        File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_9.log"), "x");
         File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_x.log"), "x");
+        File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_03.logx"), "x");
         File.WriteAllText(Path.Combine(BesideLogs, "Other_99.log"), "x");
 
-        Assert.Equal(Path.Combine(BesideLogs, "MindfulnessReminder_10.log"), LogSetup.NewestLog(BesideLogs));
+        Assert.Equal(
+            [
+                Path.Combine(BesideLogs, "MindfulnessReminder.log"),
+                Path.Combine(BesideLogs, "MindfulnessReminder_02.log"),
+                Path.Combine(BesideLogs, "MindfulnessReminder_9.log"),
+                Path.Combine(BesideLogs, "MindfulnessReminder_10.log"),
+            ],
+            LogSetup.LogFiles(BesideLogs));
     }
 
     /// <summary>A folder beside the executable that cannot be created: the executable's folder is a file.</summary>
@@ -334,8 +341,8 @@ public sealed class LogSetupTests : IDisposable
 
     /// <summary>
     /// The folder passes its probe and the newest rolled file does not open for appending. The
-    /// plain file is writable and below the limit, so NLog would go on in it; the probe does not
-    /// repeat NLog's choice between the two and asks both to open, so a file NLog may go on in
+    /// plain file is writable and short of the limit, so NLog would go on in it; the probe does not
+    /// repeat NLog's choice and asks every file of the log to open, so a file NLog may go on in
     /// never drops the lines of a session in silence.
     /// </summary>
     [Fact]
@@ -382,6 +389,34 @@ public sealed class LogSetupTests : IDisposable
 
         Assert.Equal("read-only plain", File.ReadAllText(plain));
         Assert.Equal("writable", File.ReadAllText(Path.Combine(BesideLogs, "MindfulnessReminder_03.log")));
+        Assert.EndsWith(" Process fell back", File.ReadAllLines(Path.Combine(FallbackLogs, LogSetup.FileName))[0]);
+    }
+
+    /// <summary>
+    /// A plain file one byte short of the limit, the first rolled file full and read-only, the
+    /// second full, the third writable: NLog opens the plain file, rolls it before the first
+    /// line, and opens the rolled files in turn until one is not full, so the read-only one would
+    /// take every line of the session. The probe opens every file of the log rather than repeat
+    /// NLog's rule (the third review of the branch, 2026-11-27, measured the lines lost).
+    /// </summary>
+    [Fact]
+    public void R110_A_read_only_rolled_file_between_the_plain_and_the_newest_one_sends_the_log_to_the_fallback()
+    {
+        const long limit = 4096;
+        Directory.CreateDirectory(BesideLogs);
+        File.WriteAllBytes(Path.Combine(BesideLogs, "MindfulnessReminder.log"), new byte[limit - 1]);
+        var first = Path.Combine(BesideLogs, "MindfulnessReminder_01.log");
+        File.WriteAllBytes(first, new byte[limit]);
+        File.SetAttributes(first, FileAttributes.ReadOnly);
+        File.WriteAllBytes(Path.Combine(BesideLogs, "MindfulnessReminder_02.log"), new byte[limit]);
+        File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_03.log"), "writable");
+
+        using (var file = LogSetup.Open(Beside, FallbackRoot, limit))
+        {
+            Assert.True(file.FellBack);
+            file.For(LogSetup.ProcessLogger).Write("fell back");
+        }
+
         Assert.EndsWith(" Process fell back", File.ReadAllLines(Path.Combine(FallbackLogs, LogSetup.FileName))[0]);
     }
 
