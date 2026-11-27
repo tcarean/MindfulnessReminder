@@ -92,6 +92,8 @@ terminal to run it means leaving full screen and destroying the state being meas
 duration it samples once a second and renders a timeline through `DetectionLog` -- which is in
 Core, and tested, because a report that quietly lost the one moment the reading changed would
 send someone hunting a bug that is not there. The message box is shown only after the run
-ends, so it cannot disturb what is being measured.
+ends, so it cannot disturb what is being measured. The run is timed by a `Stopwatch`, in
+`App.ShowDetection`: taken from the wall clock, the elapsed time went negative when the clock
+was set back during a run, and the run then lasted as long as the clock had lost.
 
 See ADR 0054.

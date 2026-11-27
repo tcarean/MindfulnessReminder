@@ -19,6 +19,9 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 - `--detect` with a number of seconds too large for a 32-bit integer, such as
   `--detect 99999999999`, watches for ten minutes, as every duration above ten minutes does.
   It used to take a single reading (R-082; ADR 0095).
+- `--detect <seconds>` times its run with a stopwatch. A system clock set back during the run
+  used to stretch it by as much as the clock had lost, past the ten-minute cap too, and one
+  set forward ended it early (R-081).
 
 ## [1.6.0] - 2026-11-27
 

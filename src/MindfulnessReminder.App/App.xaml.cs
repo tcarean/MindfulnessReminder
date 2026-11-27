@@ -15,6 +15,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -256,12 +257,16 @@ public partial class App : WpfApplication
         // waits until the run is over, so it cannot disturb what is being measured -- which
         // is the whole reason the duration exists.
         var samples = new List<DetectionSample>();
-        var started = DateTimeOffset.UtcNow;
+
+        // A stopwatch, not the wall clock. A clock set back during the run made the elapsed
+        // time negative, so a run of 60 seconds went on for as long as the clock had lost and
+        // could pass the ten-minute cap; a clock set forward ended a run early (R-081).
+        var watch = Stopwatch.StartNew();
         var timer = new DispatcherPeriodicTimer(Dispatcher, ReminderCoordinator.DefaultTickInterval);
 
         timer.Tick += (_, _) =>
         {
-            var elapsed = DateTimeOffset.UtcNow - started;
+            var elapsed = watch.Elapsed;
             var snapshot = monitor.Read();
 
             samples.Add(new DetectionSample(
