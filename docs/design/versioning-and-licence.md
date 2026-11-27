@@ -6,7 +6,7 @@
 > `src/MindfulnessReminder.Core/LicenseInfo.cs`,
 > `src/MindfulnessReminder.App/MindfulnessReminder.App.csproj`,
 > `tests/MindfulnessReminder.Tests/VersionTests.cs`,
-> `tests/MindfulnessReminder.Tests/LicenseHeaderTests.cs`, `LICENSE`. A change to the code this
+> `tests/MindfulnessReminder.Tests/LicenseHeaderTests.cs`, `LICENSE`, `THIRD-PARTY-NOTICES.md`. A change to the code this
 > describes means this note is updated in the same task, or deleted with the decision it explains.
 
 ## Versioning
@@ -42,6 +42,13 @@ GPLv3-or-later. Four things follow, all pinned by `LicenseHeaderTests`:
   `dotnet publish`.
 
 See ADR 0043 for the notice and ADR 0044 for the other three.
+
+Since 2026-11-27 a fifth, also in `LicenseHeaderTests` (R-094): **`THIRD-PARTY-NOTICES.md` ships
+beside `LICENSE`**, copied by the same kind of item in the App's csproj, with a `## <name>`
+section and the licence text for every package Core or the App references. The one package is
+NLog, whose BSD-3-Clause licence asks for its notice to go with every binary copy (ADR 0097).
+The test reads the `PackageReference` items of the two csproj files, so a package added without
+its section fails it; About is unchanged and names only the GPL.
 
 The year and the author are the user's call, exactly like the version. Don't roll the year
 forward on your own initiative.

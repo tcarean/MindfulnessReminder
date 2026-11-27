@@ -19,12 +19,28 @@ using MindfulnessReminder.Core;
 
 namespace MindfulnessReminder.Tests;
 
-/// <summary>Keeps every text handed to the decision log, in order, for the tests to read.</summary>
+/// <summary>
+/// Keeps every text handed to the decision log, in order, for the tests to read; a fatal
+/// text goes into <see cref="Lines"/> with the others and its exception into
+/// <see cref="Exceptions"/>.
+/// </summary>
 internal sealed class FakeDecisionLog : IDecisionLog
 {
     public List<string> Lines { get; } = [];
 
+    public List<Exception> Exceptions { get; } = [];
+
     public void Write(string text) => Lines.Add(text);
 
-    public void Clear() => Lines.Clear();
+    public void Fatal(string text, Exception exception)
+    {
+        Lines.Add(text);
+        Exceptions.Add(exception);
+    }
+
+    public void Clear()
+    {
+        Lines.Clear();
+        Exceptions.Clear();
+    }
 }

@@ -40,6 +40,10 @@ from the folder it is about to replace. If the app runs at Windows startup, star
 makes Windows start that copy from then on, so after a new version, or after moving the
 folder, start it once by hand.
 
+The app writes its log into a `Logs` folder next to `MindfulnessReminder.exe`. Building the
+same version again empties `artifacts\X.Y.Z\`, and the log with it. To keep the log, copy the
+`X.Y.Z` folder somewhere outside `artifacts` and start the app from there.
+
 ## Using it
 
 - Right-click the tray icon for the menu: **Settings...**, **Run at Windows startup**,
@@ -59,14 +63,18 @@ folder, start it once by hand.
   is open the app has already stopped, so its tray icon is gone and its Settings and About
   windows are closed. The new copy shows a balloon: `Restarted by Windows. If an error caused
   it, the details are in the Windows Application log.` The error and its stack trace are in
-  Event Viewer, under Windows Logs > Application, source `.NET Runtime`, event 1025. The
-  balloon is the same when Windows restarts the app for another reason, such as after an
-  installer closed it.
-- It keeps a log in `%LOCALAPPDATA%\MindfulnessReminder\log.txt`: one line for each start,
-  lock and unlock, each reminder it showed, skipped or held back and why, and each change of
-  settings. Open it in any text editor when a reminder did not appear when you expected it.
-  The file and the older `log.1.txt` kept beside it never take much more than half a
-  megabyte, and the log never leaves your computer.
+  Event Viewer, under Windows Logs > Application, source `.NET Runtime`, event 1025, and in
+  the app's own log. The balloon is the same when Windows restarts the app for another reason,
+  such as after an installer closed it.
+- It keeps a log in `MindfulnessReminder.log`, in the `Logs` folder next to
+  `MindfulnessReminder.exe`, or in `%LOCALAPPDATA%\MindfulnessReminder\Logs\` when it cannot
+  write next to the executable. There is one line for each start and exit, lock and unlock,
+  each reminder it showed, skipped or held back and why, and each change of settings, and a
+  crash adds the error with its stack trace. Every line starts with the date, the time and the
+  time zone, as in `2026-10-26 08:17:09.1234 +02:00`. Open the file in any text editor when a
+  reminder did not appear when you expected it. Past 1 MB the log goes on in
+  `MindfulnessReminder_01.log`, then `_02`, and so on, and only the five newest files are
+  kept, about 5 MB in all. The log never leaves your computer.
 
 ## Three reminders, three messages
 
@@ -222,3 +230,7 @@ General Public License for more details.
 The full text is in [LICENSE](LICENSE) and at <https://www.gnu.org/licenses/gpl-3.0.html>.
 **About**, in the tray menu, shows the notice in short, and every release has a copy of
 `LICENSE` next to the executable.
+
+The log is written with [NLog](https://nlog-project.org/), under the BSD 3-Clause licence.
+Its notice is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which every release also
+has next to the executable.

@@ -6,6 +6,25 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 
 ## [Unreleased]
 
+### Changed
+
+- The log is written with NLog into `Logs\MindfulnessReminder.log` next to the executable, or
+  `%LOCALAPPDATA%\MindfulnessReminder\Logs\` when that folder cannot be written. Past 1 MiB it
+  goes on in `MindfulnessReminder_01.log`, `_02` and so on, five files kept, where it used to
+  be `log.txt` and one `log.1.txt` of 256 KB in `%LOCALAPPDATA%\MindfulnessReminder\`, which
+  stay there untouched. A line now carries the time to a tenth of a millisecond with its
+  offset from UTC, the level, the process and thread ids and the logger:
+  `2026-10-26 08:17:09.1234 +02:00 INFO  [11452:1] Coordinator Periodic reminder shown: Ground yourself`.
+  The texts of the lines are unchanged; the start line also names the log folder (R-110,
+  R-111; ADR 0097).
+
+### Added
+
+- A crash is logged at `FATAL` with the exception's stack below the line, and so is an
+  exception that ends the process from another thread, which the crash dialog never saw. A
+  clean exit writes `Exited after <N> min` (R-114, R-115).
+- `THIRD-PARTY-NOTICES.md` next to the executable, with NLog's BSD-3-Clause licence (R-094).
+
 ### Fixed
 
 - A copy that Windows starts while the workstation is locked, as after a restart for an

@@ -1,7 +1,7 @@
 # 0041. Zero external dependencies: WPF for the windows, Windows Forms for NotifyIcon, both from the shared framework; a hand-validated TextBox, not a spinner package
 
 Date: 2026-10-09
-Status: accepted 2026-10-09
+Status: accepted 2026-10-09; no package in Core or the App superseded by 0097
 
 ## Context
 

@@ -34,15 +34,13 @@ public enum ReminderKind
 }
 
 /// <summary>
-/// Every text the decision log can hold, and the shape of a line (R-110 to R-114; ADR 0073).
-/// Pure functions: the callers decide when, this type decides the words, and the tests pin
-/// both. The writer stamps the time with <see cref="FormatLine"/>.
+/// Every text the decision log can hold, the stamp of a line and its folding (R-110 to R-115;
+/// ADR 0073, ADR 0097). Pure functions: the callers decide when, this type decides the words,
+/// and the tests pin both. The writer, <see cref="NLogDecisionLog"/>, folds each text with
+/// <see cref="Fold"/> and stamps it with <see cref="Stamp"/>; NLog lays the rest of the line out.
 /// </summary>
 public static class DecisionLog
 {
-    /// <summary>The size above which the file is rotated before the next write: 256 KB.</summary>
-    public const long MaxBytes = 262_144;
-
     /// <summary>The line written when the workstation locks.</summary>
     public const string Locked = "Workstation locked";
 
@@ -64,31 +62,32 @@ public static class DecisionLog
     /// <summary>What a line break inside an event's text becomes, so one event is one line.</summary>
     private const string BreakSeparator = " | ";
 
-    /// <summary>Whether the file has grown past the cap and must be rotated before a write.</summary>
-    /// <param name="length">The file's length in bytes.</param>
-    /// <returns><c>true</c> above <see cref="MaxBytes"/>, never at or below it.</returns>
-    public static bool ShouldRotate(long length) => length > MaxBytes;
-
     /// <summary>
-    /// Renders one line of the file: the time, two spaces, the text on one line.
+    /// Renders the time a line starts with (R-110): the local time to a tenth of a millisecond
+    /// and its offset from UTC, so that the hour repeated when the clock goes back in autumn
+    /// reads as two offsets and not as lines out of order.
     /// </summary>
-    /// <param name="localTime">When the event happened, in the time the owner reads.</param>
+    /// <param name="time">When the event happened, with the offset in force then; the writer passes <c>DateTimeOffset.Now</c>.</param>
+    /// <returns><c>yyyy-MM-dd HH:mm:ss.ffff zzz</c> in the invariant culture, for example <c>2026-10-26 08:17:09.1234 +02:00</c>.</returns>
+    public static string Stamp(DateTimeOffset time)
+        => time.ToString("yyyy-MM-dd HH:mm:ss.ffff zzz", CultureInfo.InvariantCulture);
+
+    /// <summary>Puts an event's text on one line (R-110).</summary>
     /// <param name="text">
     /// The event's text; not null. Each line break (a carriage return and a line feed together,
     /// or either alone) becomes <c> | </c>.
     /// </param>
-    /// <returns><c>yyyy-MM-dd HH:mm:ss</c>, two spaces, the folded text.</returns>
-    public static string FormatLine(DateTimeOffset localTime, string text)
+    /// <returns>The text without a line break.</returns>
+    public static string Fold(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
 
         // The pair first, so it is one break and not two; a carriage return left after that
         // stands alone, and an editor shows it as a line break like the others.
-        var folded = text
+        return text
             .Replace("\r\n", BreakSeparator)
             .Replace("\n", BreakSeparator)
             .Replace("\r", BreakSeparator);
-        return localTime.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "  " + folded;
     }
 
     /// <summary>The first line of a start (R-111).</summary>
@@ -96,24 +95,35 @@ public static class DecisionLog
     /// <param name="runtime">The runtime's description, as <c>RuntimeInformation.FrameworkDescription</c> gives it.</param>
     /// <param name="args">The command-line arguments, without the program's name; not null.</param>
     /// <param name="hresult">What <c>RegisterApplicationRestart</c> returned; 0 is success.</param>
+    /// <param name="folder">The folder the log is written in, <see cref="DecisionLogFile.Folder"/>; not null.</param>
+    /// <param name="fellBack">Whether that folder is the fallback, the one beside the executable not being writable (<see cref="DecisionLogFile.FellBack"/>).</param>
     /// <returns>
     /// <c>Started &lt;banner&gt; on &lt;runtime&gt;, arguments: &lt;args or (none)&gt;; restart
-    /// registration: ok</c>, or <c>refused (0x&lt;hresult&gt;)</c>.
+    /// registration: ok</c>, or <c>refused (0x&lt;hresult&gt;)</c>, then <c>; log folder:
+    /// &lt;folder&gt;</c>, and <c> (fallback: the log beside the executable cannot be
+    /// written)</c> when it is the fallback: the folder there, or a file of the log in it, refused.
     /// </returns>
-    public static string Started(string banner, string runtime, IReadOnlyList<string> args, int hresult)
+    public static string Started(string banner, string runtime, IReadOnlyList<string> args, int hresult, string folder, bool fellBack)
     {
         ArgumentNullException.ThrowIfNull(banner);
         ArgumentNullException.ThrowIfNull(runtime);
         ArgumentNullException.ThrowIfNull(args);
+        ArgumentNullException.ThrowIfNull(folder);
 
         var arguments = args.Count == 0 ? "(none)" : string.Join(' ', args);
         var registration = hresult == 0
             ? "ok"
             : "refused (0x" + hresult.ToString("X8", CultureInfo.InvariantCulture) + ")";
+        var fallback = fellBack ? " (fallback: the log beside the executable cannot be written)" : string.Empty;
 
         return "Started " + banner + " on " + runtime + ", arguments: " + arguments
-               + "; restart registration: " + registration;
+               + "; restart registration: " + registration + "; log folder: " + folder + fallback;
     }
+
+    /// <summary>The last line of a copy that exits cleanly (R-115).</summary>
+    /// <param name="uptime">How long the copy ran, from the start of <c>OnStartup</c>; whole minutes are kept, rounded down.</param>
+    /// <returns><c>Exited after &lt;N&gt; min</c>.</returns>
+    public static string Exited(TimeSpan uptime) => "Exited after " + Number((long)uptime.TotalMinutes) + " min";
 
     /// <summary>Every setting in one line, as the settings lines use it (R-113).</summary>
     /// <param name="settings">The settings to describe; not null.</param>
@@ -360,7 +370,7 @@ public static class DecisionLog
 
     /// <summary>The crash dialog's text, as the log records it before the dialog opens (R-114).</summary>
     /// <param name="text">What <see cref="CrashReport.Format"/> rendered; not null.</param>
-    /// <returns><c>Crashed: &lt;text&gt;</c>, the line breaks left for <see cref="FormatLine"/> to fold.</returns>
+    /// <returns><c>Crashed: &lt;text&gt;</c>, the line breaks left for <see cref="Fold"/> to fold.</returns>
     public static string Crashed(string text)
     {
         ArgumentNullException.ThrowIfNull(text);

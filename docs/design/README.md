@@ -37,6 +37,7 @@ stop.
 | The three windows: modality, focus, the show delay, Enter on the reminder | `windows.md` | `BreakWindow`, `SettingsWindow`, `AboutWindow`, `WpfReminderPresenter.cs`; ADR 0060 first |
 | The dark theme: merged per window, three surfaces and three mechanisms, the template rules, About as a window | `dark-theme.md` | any XAML, `DarkMenuRenderer.cs`, `ImmersiveDarkMode.cs`, a new window; ADR 0064 to ADR 0066 first |
 | The eleven registry values, the forgiving read, the clamp | `settings-storage.md` | `RegistrySettingsStore.cs`, a new setting; ADR 0061 first |
+| The decision log with NLog: `Logs` beside the executable and the fallback, the probes, the rolling, the line and its stamp, the four loggers | `logging.md` | `LogSetup.cs`, `DecisionLogFile.cs`, `NLogDecisionLog.cs`, `IDecisionLog.cs`, the log in `App.xaml.cs`; ADR 0073 and ADR 0097 first |
 | The version and the licence: one source for each, what `VersionTests` and `LicenseHeaderTests` pin, `LICENSE` beside the executable | `versioning-and-licence.md` | `Version.cs`, `LicenseInfo.cs`, `Directory.Build.props`, `VersionTests`, `LicenseHeaderTests`, the `LICENSE` item of the App csproj; ADR 0043 to ADR 0045 first |
 
 The decisions themselves, with the alternatives rejected, are in `../decisions/`. The behaviour,

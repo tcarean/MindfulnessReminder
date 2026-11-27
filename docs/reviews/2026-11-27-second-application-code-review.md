@@ -303,7 +303,10 @@ either says "to be observed in the owner's copy".
   tray copy's log has at 10:32:36; `Unlocked` was not read through it again. Left for the owner: the log of
   their copy after the next start behind a lock has `Workstation locked at the start`, no
   reminder line before the unlock, and shows whether `Workstation found unlocked` ever comes
-  without `Workstation unlocked` after it. Not measured: a remote session, a sign-in.
+  without `Workstation unlocked` after it. Not measured: a remote session, a sign-in. Since
+  2026-11-27 (ADR 0097) that log is `Logs\MindfulnessReminder.log` beside the executable the
+  copy runs from, not `log.txt` under `%LOCALAPPDATA%`, which gets no new line; each line
+  carries the process id, so the start and a restart behind it are told apart.
 
 ### CR-06. When a tick sees the key that locks, the reminder that was open is gone after the unlock
 
@@ -766,7 +769,11 @@ Each comes with a recommendation (the rule "Questions to the owner"). None was d
 - **Q12. The log's stamps at the autumn clock change.** They are local time with no offset
   (ADR 0073), so in the repeated hour the lines go back by an hour and look out of order, with
   no `Clock moved back` line, the schedule running on UTC. Recommendation: leave it; a dated
-  note in the ADR if a reader of the log is ever caught by it.
+  note in the ADR if a reader of the log is ever caught by it. Answered by the owner on
+  2026-11-27, with the move of the log to NLog: every line carries its offset from UTC, so the
+  repeated hour reads `+03:00` and then `+02:00` and the lines are in order (R-110, ADR 0097;
+  `R110_The_hour_repeated_in_autumn_reads_as_two_offsets`). The stamp is rendered from a
+  `DateTimeOffset`, not by NLog. Not observed at a real clock change.
 
 ## Unverified claims
 
@@ -859,7 +866,9 @@ match its requirement rows; not probed further unless an entry above says so.
 - `ReminderSettings`, `RegistrySettingsStore`, `SettingsCommit`, the auto-start pair at every
   refusal point, `FakeRegistryStore` against `WindowsRegistryStore`, `DecisionLog` and
   `FileDecisionLog`, `CrashReport`, `ApplicationRestart`, and `CommandLineSwitches` in every
-  order of the switches a reviewer could build, CR-02 apart.
+  order of the switches a reviewer could build, CR-02 apart. (`FileDecisionLog` was replaced on
+  2026-11-27 by `LogSetup`, `DecisionLogFile` and `NLogDecisionLog`, with NLog, ADR 0097; this
+  review did not read those, and `DecisionLog.FormatLine` became `Stamp` and `Fold`.)
 - App's start-up order, the mutex, the crash handler's order (CR-04 apart), the three P/Invokes
   of the adapters, and each adapter against the comments of its Core interface.
 - `WpfReminderPresenter` against every sentence of `IReminderPresenter`, `IsShowing` on all

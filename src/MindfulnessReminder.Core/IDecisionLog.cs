@@ -18,23 +18,33 @@
 namespace MindfulnessReminder.Core;
 
 /// <summary>
-/// Where the application's decisions are written, one text per event (R-110; ADR 0073).
-/// <see cref="DecisionLog"/> composes the texts; <see cref="FileDecisionLog"/> keeps them in a
-/// file and <see cref="NullDecisionLog"/> keeps none. A write never fails its caller: the
-/// callers include catch blocks and the crash handler, so an implementation that cannot keep a
-/// line drops it and does not throw.
+/// Where the application's decisions are written, one text per event (R-110; ADR 0073,
+/// ADR 0097). <see cref="DecisionLog"/> composes the texts; <see cref="NLogDecisionLog"/>, which
+/// <see cref="DecisionLogFile.For"/> gives, keeps them in the file and
+/// <see cref="NullDecisionLog"/> keeps none. A write never fails its caller: the callers include
+/// catch blocks and the crash handler, so an implementation that cannot keep a line drops it and
+/// does not throw.
 /// </summary>
 public interface IDecisionLog
 {
     /// <summary>
-    /// Records one event, or drops it when it cannot be kept. Does not throw for a text that is
-    /// not null.
+    /// Records one event at the level <c>INFO</c>, or drops it when it cannot be kept. Does not
+    /// throw for a text that is not null.
     /// </summary>
     /// <param name="text">
     /// What happened, as <see cref="DecisionLog"/> renders it; not null. Line breaks are allowed
     /// and are folded into one line by the writer.
     /// </param>
     void Write(string text);
+
+    /// <summary>
+    /// Records the failure that ends the process at the level <c>FATAL</c>, the text on its line
+    /// and the exception below it (R-114), or drops it when it cannot be kept. Does not throw
+    /// for a text and an exception that are not null.
+    /// </summary>
+    /// <param name="text">What the crash dialog says, <see cref="DecisionLog.Crashed"/>; not null, folded like <see cref="Write"/>'s.</param>
+    /// <param name="exception">The exception, written whole, stack and inner exceptions included; not null.</param>
+    void Fatal(string text, Exception exception);
 }
 
 /// <summary>The log of a copy that keeps none: every write is dropped. The default everywhere.</summary>
@@ -50,6 +60,11 @@ internal sealed class NullDecisionLog : IDecisionLog
 
     /// <inheritdoc/>
     public void Write(string text)
+    {
+    }
+
+    /// <inheritdoc/>
+    public void Fatal(string text, Exception exception)
     {
     }
 }

@@ -202,4 +202,45 @@ public class LicenseHeaderTests
         Assert.True(match.Success, "the app project does not include LICENSE");
         Assert.Contains("CopyToOutputDirectory", match.Value);
     }
+
+    /// <summary>
+    /// A package's licence travels with the binary that carries it: NLog's BSD-3-Clause asks for
+    /// its notice in "the documentation and/or other materials provided with the distribution",
+    /// which for the zip is a file next to the executable.
+    /// </summary>
+    [Fact]
+    public void R094_The_app_copies_the_third_party_notices_next_to_the_executable()
+    {
+        var csproj = File.ReadAllText(Path.Combine(
+            RepoDir(), "src", "MindfulnessReminder.App", "MindfulnessReminder.App.csproj"));
+
+        var match = Regex.Match(csproj, "<None Include=\"[^\"]*THIRD-PARTY-NOTICES\\.md\"[^>]*>");
+
+        Assert.True(match.Success, "the app project does not include THIRD-PARTY-NOTICES.md");
+        Assert.Contains("CopyToOutputDirectory=\"PreserveNewest\"", match.Value);
+        Assert.True(File.Exists(Path.Combine(RepoDir(), "THIRD-PARTY-NOTICES.md")), "THIRD-PARTY-NOTICES.md is missing");
+    }
+
+    /// <summary>
+    /// Every package Core or the App references has its section, and the list is not empty:
+    /// a scan that found no package would let a missing section pass.
+    /// </summary>
+    [Fact]
+    public void R094_The_notices_have_a_section_with_the_licence_for_every_package_of_Core_and_the_App()
+    {
+        var packages = new[] { "MindfulnessReminder.Core", "MindfulnessReminder.App" }
+            .SelectMany(project => Regex.Matches(
+                    File.ReadAllText(Path.Combine(RepoDir(), "src", project, project + ".csproj")),
+                    "<PackageReference Include=\"([^\"]+)\"")
+                .Select(m => m.Groups[1].Value))
+            .Distinct()
+            .ToList();
+        var notices = File.ReadAllText(Path.Combine(RepoDir(), "THIRD-PARTY-NOTICES.md")).Replace("\r\n", "\n");
+
+        Assert.Contains("NLog", packages);
+        Assert.All(packages, package => Assert.Contains("\n## " + package + "\n", notices));
+        Assert.Contains("Copyright (c) 2004-2026 NLog Project - https://nlog-project.org/", notices);
+        Assert.Contains("Redistribution and use in source and binary forms, with or without", notices);
+        Assert.Contains("THE POSSIBILITY OF SUCH DAMAGE.", notices);
+    }
 }

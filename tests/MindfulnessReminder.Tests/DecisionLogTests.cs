@@ -20,10 +20,10 @@ using MindfulnessReminder.Core;
 namespace MindfulnessReminder.Tests;
 
 /// <summary>
-/// The lines of the decision log that do not come out of the coordinator: the line format and
-/// the rotation rule (R-110), the start line (R-111), the settings and auto-start lines (R-113)
-/// and the crash line (R-114). The coordinator's lines (R-112) are in ReminderCoordinatorTests,
-/// on its fakes.
+/// The lines of the decision log that do not come out of the coordinator: the stamp and the
+/// folding (R-110), the start line (R-111), the settings and auto-start lines (R-113), the crash
+/// line (R-114) and the exit line (R-115). The coordinator's lines (R-112) are in
+/// ReminderCoordinatorTests, on its fakes; the file itself in LogSetupTests.
 /// </summary>
 public class DecisionLogTests
 {
@@ -40,26 +40,44 @@ public class DecisionLogTests
     private readonly FakeDecisionLog _log = new();
     private readonly FakeRegistryStore _registry = new();
 
-    // ----- R-110: the line and the rotation rule -----
+    // ----- R-110: the stamp and the folding -----
+
+    private const string LogFolder = @"C:\Apps\MindfulnessReminder\Logs";
 
     [Fact]
-    public void R110_A_line_is_the_local_time_two_spaces_and_the_text()
+    public void R110_The_stamp_is_the_local_time_to_a_tenth_of_a_millisecond_and_its_offset()
     {
-        var at = new DateTimeOffset(2026, 10, 26, 8, 17, 9, TimeSpan.FromHours(2));
+        var at = new DateTimeOffset(2026, 10, 26, 8, 17, 9, 123, TimeSpan.FromHours(2)).AddTicks(4_567);
 
-        var line = DecisionLog.FormatLine(at, "Periodic reminder shown: Ground yourself");
+        Assert.Equal("2026-10-26 08:17:09.1234 +02:00", DecisionLog.Stamp(at));
+    }
 
-        Assert.Equal("2026-10-26 08:17:09  Periodic reminder shown: Ground yourself", line);
+    /// <summary>
+    /// On 2026-10-25 the clock goes back from 04:00 to 03:00 in Romania: the half hour after
+    /// 03:00 happens twice, and the offset is what tells the two apart (Q12 of the second review).
+    /// </summary>
+    [Fact]
+    public void R110_The_hour_repeated_in_autumn_reads_as_two_offsets()
+    {
+        var summer = new DateTimeOffset(2026, 10, 25, 3, 30, 0, TimeSpan.FromHours(3));
+        var winter = new DateTimeOffset(2026, 10, 25, 3, 30, 0, TimeSpan.FromHours(2));
+
+        Assert.Equal("2026-10-25 03:30:00.0000 +03:00", DecisionLog.Stamp(summer));
+        Assert.Equal("2026-10-25 03:30:00.0000 +02:00", DecisionLog.Stamp(winter));
+    }
+
+    [Fact]
+    public void R110_An_offset_west_of_Greenwich_is_written_with_a_minus()
+    {
+        var at = new DateTimeOffset(2026, 1, 2, 23, 4, 5, TimeSpan.FromHours(-5.5));
+
+        Assert.Equal("2026-01-02 23:04:05.0000 -05:30", DecisionLog.Stamp(at));
     }
 
     [Fact]
     public void R110_Line_breaks_in_the_text_become_separators_so_an_event_stays_on_one_line()
     {
-        var at = new DateTimeOffset(2026, 10, 26, 8, 21, 1, TimeSpan.FromHours(2));
-
-        var line = DecisionLog.FormatLine(at, "first\nsecond\r\nthird\n\nfifth");
-
-        Assert.Equal("2026-10-26 08:21:01  first | second | third |  | fifth", line);
+        Assert.Equal("first | second | third |  | fifth", DecisionLog.Fold("first\nsecond\r\nthird\n\nfifth"));
     }
 
     /// <summary>
@@ -69,56 +87,81 @@ public class DecisionLogTests
     [Fact]
     public void R110_A_carriage_return_on_its_own_becomes_a_separator_too()
     {
-        var at = new DateTimeOffset(2026, 8, 28, 10, 0, 0, TimeSpan.FromHours(3));
-
-        var line = DecisionLog.FormatLine(at, "first\rsecond\r\nthird\r");
-
-        Assert.Equal("2026-08-28 10:00:00  first | second | third | ", line);
+        Assert.Equal("first | second | third | ", DecisionLog.Fold("first\rsecond\r\nthird\r"));
     }
 
     [Fact]
-    public void R110_The_file_rotates_once_it_holds_more_than_the_cap()
+    public void R110_A_text_without_line_breaks_is_left_as_it_is()
     {
-        Assert.Equal(262_144, DecisionLog.MaxBytes);
-        Assert.False(DecisionLog.ShouldRotate(0));
-        Assert.False(DecisionLog.ShouldRotate(DecisionLog.MaxBytes));
-        Assert.True(DecisionLog.ShouldRotate(DecisionLog.MaxBytes + 1));
+        Assert.Equal("Periodic reminder shown: Ground yourself", DecisionLog.Fold("Periodic reminder shown: Ground yourself"));
     }
 
     [Fact]
     public void R110_A_null_text_is_refused()
     {
-        Assert.Throws<ArgumentNullException>(() => DecisionLog.FormatLine(DateTimeOffset.Now, null!));
+        Assert.Throws<ArgumentNullException>(() => DecisionLog.Fold(null!));
     }
 
     // ----- R-111: the start line -----
 
     [Fact]
-    public void R111_The_start_line_names_the_build_the_runtime_the_arguments_and_the_registration()
+    public void R111_The_start_line_names_the_build_the_runtime_the_arguments_the_registration_and_the_log_folder()
     {
-        var line = DecisionLog.Started(Banner, ".NET 8.0.33", new[] { "--restarted" }, 0);
+        var line = DecisionLog.Started(Banner, ".NET 8.0.33", new[] { "--restarted" }, 0, LogFolder, fellBack: false);
 
         Assert.Equal(
-            "Started Mindfulness Reminder 1.4.0 on .NET 8.0.33, arguments: --restarted; restart registration: ok",
+            "Started Mindfulness Reminder 1.4.0 on .NET 8.0.33, arguments: --restarted; restart registration: ok; "
+            + @"log folder: C:\Apps\MindfulnessReminder\Logs",
             line);
     }
 
     [Fact]
     public void R111_No_arguments_read_as_none_and_a_failed_hresult_is_shown_in_hex()
     {
-        var line = DecisionLog.Started(Banner, ".NET 8.0.33", Array.Empty<string>(), unchecked((int)0x80070005));
+        var line = DecisionLog.Started(Banner, ".NET 8.0.33", Array.Empty<string>(), unchecked((int)0x80070005), LogFolder, fellBack: false);
 
         Assert.Equal(
-            "Started Mindfulness Reminder 1.4.0 on .NET 8.0.33, arguments: (none); restart registration: refused (0x80070005)",
+            "Started Mindfulness Reminder 1.4.0 on .NET 8.0.33, arguments: (none); restart registration: refused (0x80070005); "
+            + @"log folder: C:\Apps\MindfulnessReminder\Logs",
             line);
     }
 
     [Fact]
     public void R111_Several_arguments_are_joined_by_one_space()
     {
-        var line = DecisionLog.Started(Banner, ".NET 8.0.33", new[] { "--restarted", "extra" }, 0);
+        var line = DecisionLog.Started(Banner, ".NET 8.0.33", new[] { "--restarted", "extra" }, 0, LogFolder, fellBack: false);
 
         Assert.Contains("arguments: --restarted extra;", line);
+    }
+
+    [Fact]
+    public void R111_A_log_folder_that_is_the_fallback_says_so()
+    {
+        const string fallback = @"C:\Users\Someone\AppData\Local\MindfulnessReminder\Logs";
+
+        var line = DecisionLog.Started(Banner, ".NET 8.0.33", Array.Empty<string>(), 0, fallback, fellBack: true);
+
+        Assert.EndsWith(
+            "; restart registration: ok; log folder: " + fallback
+            + " (fallback: the log beside the executable cannot be written)",
+            line);
+    }
+
+    [Fact]
+    public void R111_A_null_folder_is_refused()
+    {
+        Assert.Throws<ArgumentNullException>(() => DecisionLog.Started(Banner, ".NET 8.0.33", Array.Empty<string>(), 0, null!, fellBack: false));
+    }
+
+    // ----- R-115: the exit line -----
+
+    [Fact]
+    public void R115_The_exit_line_gives_the_time_since_the_start_in_whole_minutes_rounded_down()
+    {
+        Assert.Equal("Exited after 312 min", DecisionLog.Exited(TimeSpan.FromMinutes(312.99)));
+        Assert.Equal("Exited after 0 min", DecisionLog.Exited(TimeSpan.FromSeconds(59)));
+        Assert.Equal("Exited after 1 min", DecisionLog.Exited(TimeSpan.FromSeconds(60)));
+        Assert.Equal("Exited after 2880 min", DecisionLog.Exited(TimeSpan.FromDays(2)));
     }
 
     // ----- R-113: the settings lines -----
@@ -435,12 +478,10 @@ public class DecisionLogTests
         var exception = new FileNotFoundException(
             "Could not load file or assembly '" + name + "'. The system cannot find the file specified.",
             name);
-        var at = new DateTimeOffset(2026, 10, 26, 8, 17, 9, TimeSpan.FromHours(2));
-
-        var line = DecisionLog.FormatLine(at, DecisionLog.Crashed(CrashReport.Format(exception, Banner)));
+        var line = DecisionLog.Fold(DecisionLog.Crashed(CrashReport.Format(exception, Banner)));
 
         Assert.Equal(
-            "2026-10-26 08:17:09  Crashed: System.IO.FileNotFoundException: Could not load file or assembly '"
+            "Crashed: System.IO.FileNotFoundException: Could not load file or assembly '"
             + name + "'. The system cannot find the file specified. | File: " + name
             + " |  | " + Banner,
             line);

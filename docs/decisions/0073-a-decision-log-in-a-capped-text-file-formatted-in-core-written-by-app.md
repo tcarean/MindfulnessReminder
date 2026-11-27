@@ -1,7 +1,7 @@
 # 0073. A decision log in a capped text file, formatted in Core, written by App
 
 Date: 2026-10-26
-Status: accepted 2026-10-26
+Status: accepted 2026-10-26; the file, its folder, its line and its writer superseded by 0097
 
 ## Context
 
