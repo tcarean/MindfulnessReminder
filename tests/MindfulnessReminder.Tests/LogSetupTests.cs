@@ -306,7 +306,7 @@ public sealed class LogSetupTests : IDisposable
         File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_02.log"), "x");
         File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_9.log"), "x");
         File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_x.log"), "x");
-        // .NET 8 matches a pattern against the long name only: a longer extension is not listed.
+        // A longer extension is not listed: no 8.3 short name can start with the pattern's prefix.
         File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_03.logx"), "x");
         File.WriteAllText(Path.Combine(BesideLogs, "Other_99.log"), "x");
 
@@ -423,7 +423,7 @@ public sealed class LogSetupTests : IDisposable
 
     /// <summary>
     /// Another program writes the plain file and shares it for writing: NLog opens it sharing
-    /// reads only, so it would be refused and drop every line. The probe asks with NLog's own
+    /// reads and deletes only, so it would be refused and drop every line. The probe asks with NLog's own
     /// share mode and is refused the same way (the fourth review of the branch, 2026-11-27).
     /// </summary>
     [Fact]
@@ -442,6 +442,31 @@ public sealed class LogSetupTests : IDisposable
 
         Assert.Equal("held", File.ReadAllText(plain));
         Assert.EndsWith(" Process fell back", File.ReadAllLines(Path.Combine(FallbackLogs, LogSetup.FileName))[0]);
+    }
+
+    /// <summary>
+    /// The owner reads the log while a copy starts, with a tool that keeps it open and shares
+    /// writes (`tail -f`): NLog writes beside it, so the probe must pass too, and a probe tighter
+    /// than NLog's share mode would send every such start to the fallback (the fifth review of
+    /// the branch, 2026-11-27).
+    /// </summary>
+    [Fact]
+    public void R110_A_reader_that_shares_writes_leaves_the_log_beside_the_executable()
+    {
+        Directory.CreateDirectory(BesideLogs);
+        var plain = Path.Combine(BesideLogs, "MindfulnessReminder.log");
+        File.WriteAllText(plain, "earlier" + Environment.NewLine);
+
+        using (new FileStream(plain, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        {
+            using var file = LogSetup.Open(Beside, FallbackRoot);
+            Assert.False(file.FellBack);
+            Assert.Equal(BesideLogs, file.Folder);
+            file.For(LogSetup.ProcessLogger).Write("written while read");
+        }
+
+        Assert.EndsWith(" Process written while read", File.ReadAllLines(plain)[^1]);
+        Assert.False(Directory.Exists(FallbackRoot));
     }
 
     /// <summary>

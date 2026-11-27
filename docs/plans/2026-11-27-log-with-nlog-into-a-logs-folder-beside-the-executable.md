@@ -226,11 +226,33 @@ checked here:
    The rule is no longer stated: `LogFiles`' comment and `logging.md` say it depends on the sizes
    and the version, and the consequence the texts had left out is in R-110, the ADR and the note:
    a read-only old file sends every start to the fallback until it is cleared.
-2. The `.logx` check in `LogFiles` was dead on .NET 8, whose enumeration matches the long name
-   only (measured: `MindfulnessReminder_03.logx` never listed, its short name `MINDFU~1.LOG`
-   notwithstanding); with it removed the tests passed. Removed; the test line stays, with a
-   comment, as the pin of the platform behaviour the code now relies on.
-3. Before this commit, the probe opened files sharing writes while NLog shares reads only, so a
+2. The `.logx` check in `LogFiles` was dead: `MindfulnessReminder_03.logx` is never listed for
+   the pattern `MindfulnessReminder_*.log` (measured on .NET 8 and, by the fifth review, with
+   cmd's `dir` too, which does match short names: none can start with that 20-character
+   prefix); with it removed the tests passed. Removed; the test line stays, with a comment, as the
+   pin of the outcome. (Corrected with round 5: the first wording gave .NET 8's matcher as the
+   reason.)
+3. Before this commit, the probe opened files sharing writes while NLog shares reads and deletes only, so a
    file another program writes and shares passed the probe and NLog dropped every line. The
    probe now uses NLog's share mode. `R110_A_file_another_program_writes_sends_the_log_to_the_fallback`,
    red before (`Expected: True`, `Actual: False`).
+
+### Round 5, of `92d908b` (the fix of round 4 alone)
+
+No behavioural defect. The share mode is NLog 6.2.2's exactly (`CreateFileStream`: `Append`,
+`Write`, `FileShare.Read`, and `Delete` with `EnableFileDelete`, the default), and against every
+holder the reviewer tried the new probe agrees with NLog writing alone: writers sharing writes
+fail both, readers sharing writes pass both (Git for Windows' `tail -f` included), readers not
+sharing writes fail both. Editors, Defender, the indexer, the exit of the previous copy and a
+restart after a crash change nothing. The new test is the only one that fails with the old
+mode. Three findings, checked here:
+
+1. Nothing tested that a reader sharing writes passes the probe: with the probe tightened to
+   `FileShare.None` all 28 tests passed. Added
+   `R110_A_reader_that_shares_writes_leaves_the_log_beside_the_executable`, red with
+   `FileShare.None` put in by hand, green as it is.
+2. A test comment and round 4's record said NLog shares "reads only", the wording round 2 had
+   corrected once; both now say reads and deletes.
+3. The reason given for removing the `.logx` check was .NET 8's matcher; the real one is that no
+   8.3 short name can start with the 20-character prefix, so the removal holds under any matcher.
+   The comment in `LogFiles`, the test's and round 4's record say so.

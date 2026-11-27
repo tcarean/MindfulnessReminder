@@ -171,8 +171,9 @@ public static class LogSetup
     {
         var rolled = new List<(int Number, string Path)>();
 
-        // .NET 8 matches the pattern against the long name only, so a longer extension
-        // (".logx") is not listed (measured by the fourth review of the branch, 2026-11-27).
+        // A longer extension (".logx") is not listed: the pattern's prefix is longer than any
+        // 8.3 short name, so not even a matcher of short names could take one (the fifth review
+        // of the branch, 2026-11-27, measured both .NET 8 and cmd's dir).
         foreach (var file in Directory.EnumerateFiles(folder, FileStem + "_*.log"))
         {
             var suffix = Path.GetFileNameWithoutExtension(file)[(FileStem.Length + 1)..];
