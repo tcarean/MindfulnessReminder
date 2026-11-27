@@ -40,10 +40,12 @@ after it, `tray icon visible=False, tray host disposed=True, Settings closed=Tru
 closed=True`. The program ended itself before OK, so the fail-fast was not part of what was
 measured.
 
-The dialog used to take the active window as its owner, and that window is now closed first.
-Measured the same day, with Settings the foreground window when the error came: the dialog had
-no owner, was the foreground window, and no visible window stood above it. In a run where the
-program was not in the foreground to begin with, neither was the dialog, as before the change.
+When Settings or About was the active window, the dialog used to take it as its owner, and
+that window is now closed first. Measured the same day, with Settings the foreground window
+when the error came: the dialog had no owner, was the foreground window, and no visible window
+stood above it. In a run where the program was not in the foreground to begin with, neither
+was the dialog, as before the change. An open reminder is not closed, so when it is the active
+window it can still become the dialog's owner; that was not measured.
 
 ## Alternatives rejected
 

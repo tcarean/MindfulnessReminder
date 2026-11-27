@@ -120,7 +120,8 @@
     neither; `WindowsLastInputSource` calls `GetLastInputInfo` and reads the tick count, and
     interprets neither.
   - `WindowsSessionLock.cs` — the one P/Invoke that asks whether the session is locked now,
-    which `SystemEventsSessionMonitor` answers `ISessionMonitor.IsLocked` with: the coordinator
+    which `SystemEventsSessionMonitor` answers `ISessionMonitor.LockState` with, one of three
+    values, the third for "cannot tell": the coordinator
     asks it at its start and, after a start behind a lock, every ten seconds until the unlock
     (ADR 0094).
   - `Theme/DarkTheme.xaml` — the dark palette and the control templates that go with it.

@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System.Runtime.InteropServices;
+using MindfulnessReminder.Core;
 
 namespace MindfulnessReminder.App;
 
@@ -41,6 +42,9 @@ internal static class WindowsSessionLock
     /// <summary>WTS_SESSIONSTATE_LOCK, the value of SessionFlags while the session is locked.</summary>
     private const int SessionStateLock = 0;
 
+    /// <summary>WTS_SESSIONSTATE_UNLOCK, the value of SessionFlags while it is unlocked.</summary>
+    private const int SessionStateUnlock = 1;
+
     /// <summary>Where WTSINFOEXW.Level is in the answer.</summary>
     private const int LevelOffset = 0;
 
@@ -52,15 +56,16 @@ internal static class WindowsSessionLock
     private const int SessionFlagsOffset = 16;
 
     /// <summary>
-    /// Asks Windows whether the session this process runs in is locked.
+    /// Asks Windows what the session this process runs in is: locked or unlocked.
     /// </summary>
     /// <returns>
-    /// <c>true</c> when Windows reports the session as locked; <c>false</c> when it reports it
-    /// unlocked, when it does not know the state, when the call fails (Remote Desktop Services
-    /// not running) and when the function is not there to be called: a copy that cannot tell
-    /// behaves as one started unlocked.
+    /// <see cref="SessionLockState.Locked"/> or <see cref="SessionLockState.Unlocked"/> as
+    /// Windows reports it; <see cref="SessionLockState.Unknown"/> when it reports a state it
+    /// does not know (WTS_SESSIONSTATE_UNKNOWN) or any other value, when the call fails (Remote
+    /// Desktop Services not running), when the function is not there to be called, and when
+    /// the answer is not of the level asked for or too short to hold the flags.
     /// </returns>
-    public static bool IsLocked()
+    public static SessionLockState Read()
     {
         IntPtr answer;
         uint length;
@@ -69,7 +74,7 @@ internal static class WindowsSessionLock
         {
             if (!WTSQuerySessionInformationW(IntPtr.Zero, CurrentSession, SessionInfoEx, out answer, out length))
             {
-                return false;
+                return SessionLockState.Unknown;
             }
         }
         catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
@@ -77,15 +82,25 @@ internal static class WindowsSessionLock
             // A Windows without the library or the function says nothing about the session,
             // and nothing must come of it: thrown from here, it would end every start in the
             // crash dialog, since the coordinator asks as it starts.
-            return false;
+            return SessionLockState.Unknown;
         }
 
         try
         {
-            // An answer too short to hold the flags says nothing; nothing read past its end.
-            return length >= SessionFlagsOffset + sizeof(int)
-                   && Marshal.ReadInt32(answer, LevelOffset) == LevelOne
-                   && Marshal.ReadInt32(answer, SessionFlagsOffset) == SessionStateLock;
+            // An answer too short to hold the flags says nothing; nothing is read past its end.
+            if (length < SessionFlagsOffset + sizeof(int) || Marshal.ReadInt32(answer, LevelOffset) != LevelOne)
+            {
+                return SessionLockState.Unknown;
+            }
+
+            // Two values are an answer. Everything else is "cannot tell", so that a lock is
+            // never read out of an answer that holds none, and neither is an unlock.
+            return Marshal.ReadInt32(answer, SessionFlagsOffset) switch
+            {
+                SessionStateLock => SessionLockState.Locked,
+                SessionStateUnlock => SessionLockState.Unlocked,
+                _ => SessionLockState.Unknown,
+            };
         }
         finally
         {

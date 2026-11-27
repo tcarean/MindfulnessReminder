@@ -207,8 +207,9 @@ public sealed class ReminderCoordinator : IDisposable
     }
 
     /// <summary>
-    /// Raised whenever the time to the next reminder may have changed -- on every tick, and
-    /// on anything that restarts or stops the countdown. The App turns it into the tray
+    /// Raised whenever the time to the next reminder may have changed -- on every tick but
+    /// those of a start behind a lock that find it still locked, and on anything that restarts
+    /// or stops the countdown. The App turns it into the tray
     /// tooltip; it carries no text, because the coordinator has no opinion on wording.
     /// </summary>
     public event EventHandler? CountdownChanged;
@@ -260,8 +261,9 @@ public sealed class ReminderCoordinator : IDisposable
         // Windows starts the Run entries of a session it signed in and locked by itself, as
         // after a restart for an update, and no lock event comes for a lock that was there
         // first. Without this the countdown would run, and reminders open, behind it. Asked
-        // after the monitor is started, so that an unlock between the two is still heard.
-        if (_monitor.IsLocked)
+        // after the monitor is started, so that an unlock between the two is still heard. An
+        // answer that cannot tell is not a lock: the copy starts as it always did.
+        if (_monitor.LockState == SessionLockState.Locked)
         {
             _schedule.Suspend();
             _startedLocked = true;
@@ -439,8 +441,9 @@ public sealed class ReminderCoordinator : IDisposable
     /// <summary>
     /// What a tick behind a lock does, and it does it only for a start behind a lock that has
     /// heard neither an unlock nor a lock since: every <see cref="DefaultLockedStartRefresh"/>
-    /// it asks the monitor whether the workstation is still locked, and when it is not, it
-    /// resumes as an unlock does, without the unlock reminder (R-123). After a lock that was
+    /// it asks the monitor what the session is, and when the answer is
+    /// <see cref="SessionLockState.Unlocked"/> it resumes as an unlock does, without the unlock
+    /// reminder; an answer that cannot tell changes nothing (R-123). After a lock that was
     /// heard it does nothing.
     /// </summary>
     private void AskAfterLockedStart()
@@ -459,16 +462,19 @@ public sealed class ReminderCoordinator : IDisposable
 
         _lockAskedAt = now;
 
-        if (_monitor.IsLocked)
+        // Only a plain "unlocked" ends the wait. An answer that cannot tell is not one: of the
+        // hundreds of questions of a long lock a single failed call would otherwise start the
+        // countdown and the reading of input behind the lock, the fault the wait exists for.
+        if (_monitor.LockState != SessionLockState.Unlocked)
         {
             return;
         }
 
-        // No unlock was heard for this lock, and it is over. Windows reports none at a
-        // sign-in, and what it reports for a copy started behind a lock was not measured, so
-        // the copy does not wait for an event that may not come. No reminder: when the
-        // workstation was unlocked is not known, only that it was within the last refresh,
-        // and an unlock that is still on its way brings its own.
+        // No unlock was heard for this lock, and it is over. Windows reports no unlock at a
+        // sign-in, and what it reports for a copy started there was not measured, so the copy
+        // does not wait for an event that may not come. No reminder: when the workstation was
+        // unlocked is not known, only that it was within the last refresh, and an unlock that
+        // is still on its way brings its own.
         ResumeFromLock(DecisionLog.FoundUnlocked);
     }
 

@@ -18,21 +18,40 @@
 namespace MindfulnessReminder.Core;
 
 /// <summary>
-/// Raises events when the interactive session is locked and unlocked, and says whether it is
-/// locked now. The production implementation sits on SystemEvents.SessionSwitch; keeping it
-/// behind this interface means the whole reminder policy is testable, and a
+/// What the interactive session is at one moment, as far as Windows will say (R-123).
+/// </summary>
+public enum SessionLockState
+{
+    /// <summary>
+    /// Windows did not say: the call failed or could not be made, or it answered with a state
+    /// it does not know. Never taken for a lock at a start, and never for an unlock afterwards.
+    /// </summary>
+    Unknown,
+
+    /// <summary>The workstation is locked.</summary>
+    Locked,
+
+    /// <summary>The workstation is unlocked.</summary>
+    Unlocked,
+}
+
+/// <summary>
+/// Raises events when the interactive session is locked and unlocked, and says what it is
+/// now. The production implementation sits on SystemEvents.SessionSwitch; keeping it behind
+/// this interface means the whole reminder policy is testable, and a
 /// WTSRegisterSessionNotification implementation could be swapped in without touching anything
 /// else.
 /// </summary>
 public interface ISessionMonitor : IDisposable
 {
     /// <summary>
-    /// Whether the workstation is locked at the moment of the call. The two events say what
-    /// changes; a copy started behind a lock hears no event for that lock, so the coordinator
-    /// asks once, at its start (R-123). <c>false</c> when the state cannot be read: a copy that
-    /// cannot tell behaves as one started unlocked.
+    /// What the session is at the moment of the call. The two events say what changes; a copy
+    /// started behind a lock hears no event for that lock, so the coordinator asks at its
+    /// start, and after a start behind a lock it asks again, every
+    /// <see cref="ReminderCoordinator.DefaultLockedStartRefresh"/>, until an unlock or a lock
+    /// is heard (R-123). <see cref="SessionLockState.Unknown"/> when the state cannot be read.
     /// </summary>
-    bool IsLocked { get; }
+    SessionLockState LockState { get; }
 
     /// <summary>Raised on the UI thread after the workstation is unlocked.</summary>
     event EventHandler? Unlocked;

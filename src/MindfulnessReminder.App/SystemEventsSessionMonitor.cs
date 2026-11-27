@@ -51,7 +51,7 @@ internal sealed class SystemEventsSessionMonitor : ISessionMonitor
     public event EventHandler? Locked;
 
     /// <inheritdoc/>
-    public bool IsLocked => WindowsSessionLock.IsLocked();
+    public SessionLockState LockState => WindowsSessionLock.Read();
 
     /// <summary>
     /// Starts raising <see cref="Unlocked"/> and <see cref="Locked"/>. Calling it again does
