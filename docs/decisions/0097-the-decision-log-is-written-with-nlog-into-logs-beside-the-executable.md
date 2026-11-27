@@ -38,7 +38,7 @@ answers Q12 of the second review (the hour repeated in autumn). NLog alone, with
   `%LOCALAPPDATA%\MindfulnessReminder\Logs\` when a probe finds that folder cannot be written
   (FlatCheck's probe: the folder, a file deleted on close, and each file the log may go on in
   opened for appending: the plain one and the newest rolled one, since NLog goes on in the plain
-  one while it is below the limit). Nothing is written when neither can be named; never into
+  one while it is not empty and below the limit). Nothing is written when neither can be named; never into
   the working or the temporary folder.
 - **The files.** NLog's own rolling, as FlatCheck measured it: past 1 MiB the log goes on in
   `MindfulnessReminder_01.log`, `_02`, and so on, five files kept, `MaxArchiveFiles` counting the

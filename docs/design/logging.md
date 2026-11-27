@@ -25,7 +25,7 @@ the mutex is free opens the same file. `--preview`, `--detect` and a second copy
    `DeleteOnClose`, and opens for appending each file the log may go on in, with the share mode
    a reader leaves: `MindfulnessReminder.log` when it exists, and the newest file of the
    rolling (`NewestLog`: the highest-numbered `MindfulnessReminder_<NN>.log`, else the plain
-   one). NLog 6.2.2 goes on in the plain file while it exists below the limit, whatever rolled
+   one). NLog 6.2.2 goes on in the plain file while it is not empty and below the limit, whatever rolled
    files there are, and in the newest rolled one otherwise; the probe asks both rather than
    repeat that rule (the review of the branch showed a read-only plain file passing a probe of
    the rolled file alone). Without the append probe a read-only or locked file would pass and

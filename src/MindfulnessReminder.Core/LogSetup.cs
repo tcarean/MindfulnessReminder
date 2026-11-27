@@ -162,7 +162,7 @@ public static class LogSetup
     /// <summary>
     /// The newest file of the rolling: the highest-numbered <c>MindfulnessReminder_&lt;NN&gt;.log</c>
     /// when the log has rolled, else <see cref="FileName"/>. NLog goes on in this one, or in
-    /// <see cref="FileName"/> while that one exists below the limit, so <see cref="CanWrite"/>
+    /// <see cref="FileName"/> while that one is not empty and below the limit, so <see cref="CanWrite"/>
     /// opens both.
     /// </summary>
     /// <param name="folder">The log folder; must exist.</param>
@@ -211,7 +211,7 @@ public static class LogSetup
 
         // The plain target: --preview and --detect write nothing, the mutex allows one tray copy
         // per session, and a copy in another session finds this file held open (the target
-        // shares it for reading alone), fails CanWrite and falls back, so the atomic target
+        // shares it for reading and deleting only), fails CanWrite and falls back, so the atomic target
         // FlatCheck needs for its two windows has no second writer to guard against (ADR 0097).
         var file = new FileTarget("file")
         {

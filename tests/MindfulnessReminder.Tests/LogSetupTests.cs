@@ -292,7 +292,7 @@ public sealed class LogSetupTests : IDisposable
 
     /// <summary>
     /// <see cref="LogSetup.NewestLog"/> names the newest file of the rolling. NLog itself goes on
-    /// in the plain file instead while that one is below the limit, so the probe opens both
+    /// in the plain file instead while that one is not empty and below the limit, so the probe opens both
     /// (the test below with a read-only plain file).
     /// </summary>
     [Fact]
@@ -383,6 +383,40 @@ public sealed class LogSetupTests : IDisposable
         Assert.Equal("read-only plain", File.ReadAllText(plain));
         Assert.Equal("writable", File.ReadAllText(Path.Combine(BesideLogs, "MindfulnessReminder_03.log")));
         Assert.EndsWith(" Process fell back", File.ReadAllLines(Path.Combine(FallbackLogs, LogSetup.FileName))[0]);
+    }
+
+    /// <summary>
+    /// A copy in a second Windows session, started from the same folder while the first copy
+    /// holds the file open, is refused by the probe and writes into its own folder: one file never
+    /// has two writers, which is why the plain file target is enough (ADR 0097; the review of the
+    /// fixes, 2026-11-27).
+    /// </summary>
+    [Fact]
+    public void R110_A_second_copy_while_the_first_holds_the_file_falls_back_and_the_first_keeps_every_line()
+    {
+        Directory.CreateDirectory(Beside);
+        var otherSession = Path.Combine(_root, "other-session-localappdata");
+
+        using (var first = LogSetup.Open(Beside, FallbackRoot))
+        {
+            var firstLog = first.For(LogSetup.ProcessLogger);
+            firstLog.Write("first copy, line 1");
+
+            using (var second = LogSetup.Open(Beside, otherSession))
+            {
+                Assert.True(second.FellBack);
+                Assert.Equal(Path.Combine(otherSession, "MindfulnessReminder", "Logs"), second.Folder);
+                second.For(LogSetup.ProcessLogger).Write("second copy");
+            }
+
+            firstLog.Write("first copy, line 2");
+        }
+
+        var lines = BesideLines();
+        Assert.Equal(2, lines.Length);
+        Assert.EndsWith(" first copy, line 1", lines[0]);
+        Assert.EndsWith(" first copy, line 2", lines[1]);
+        Assert.EndsWith(" second copy", File.ReadAllLines(Path.Combine(otherSession, "MindfulnessReminder", "Logs", LogSetup.FileName)).Single());
     }
 
     [Fact]

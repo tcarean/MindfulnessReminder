@@ -143,7 +143,7 @@ public class DecisionLogTests
 
         Assert.EndsWith(
             "; restart registration: ok; log folder: " + fallback
-            + " (fallback: the folder beside the executable cannot be written)",
+            + " (fallback: the log beside the executable cannot be written)",
             line);
     }
 

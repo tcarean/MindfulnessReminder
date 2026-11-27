@@ -166,3 +166,27 @@ escapes, and the notice matches NLog's `LICENSE.txt` at 6.2.2. Five findings, ea
    second fell back, no line lost). The texts and R-110 now say so.
 5. `CLAUDE.md`'s refresh steps still started the copy in `artifacts/<version>/`. Reworded: the
    copy is made outside `artifacts/` and started there.
+
+### Round 2, of `c48b23c` (the fixes of round 1 alone)
+
+The four fixes do what they claim, against NLog 6.2.2's source and in copies of both commits:
+with `d7d149c`'s `LogSetup.cs` the new tests fail (both aggregate cases and the read-only plain
+file), the strengthened restart test fails under `ArchiveOldFileOnStartup = true` where its old
+version passed, and with the fix 528 of 528 pass. `flattenException` is read only for an
+`AggregateException`; a plain exception, inner exceptions and one with `Data` render as before.
+The new probe refuses a folder NLog could have written only in abnormal states (a read-only full
+or empty plain file), with the lines kept in the fallback; no ordinary state was found to do it.
+Four findings, checked here:
+
+1. No test held R-110's sentence that a second copy falls back while the first holds the file,
+   on which the choice against `NLog.Targets.AtomicFile` rests. Added
+   `R110_A_second_copy_while_the_first_holds_the_file_falls_back_and_the_first_keeps_every_line`:
+   red with `KeepFileOpen = false` put in by hand (`Assert.True() Failure`), green as it is.
+2. The start line said `(fallback: the folder beside the executable cannot be written)` when the
+   folder could be written and a copy in another session held the file. Now `(fallback: the log
+   beside the executable cannot be written)`, R-111 first, its test red before the code.
+3. NLog skips an empty plain file; the texts said it goes on in the plain file "while it exists
+   below the limit". Now "while it is not empty and below the limit". No behaviour changes: the
+   probe opens both.
+4. `LogSetup.Build`'s comment said the target shares the file "for reading alone"; it shares it
+   for reading and deleting.

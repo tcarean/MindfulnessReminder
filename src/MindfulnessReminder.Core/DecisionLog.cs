@@ -100,8 +100,8 @@ public static class DecisionLog
     /// <returns>
     /// <c>Started &lt;banner&gt; on &lt;runtime&gt;, arguments: &lt;args or (none)&gt;; restart
     /// registration: ok</c>, or <c>refused (0x&lt;hresult&gt;)</c>, then <c>; log folder:
-    /// &lt;folder&gt;</c>, and <c> (fallback: the folder beside the executable cannot be
-    /// written)</c> when it is the fallback.
+    /// &lt;folder&gt;</c>, and <c> (fallback: the log beside the executable cannot be
+    /// written)</c> when it is the fallback: the folder there, or a file of the log in it, refused.
     /// </returns>
     public static string Started(string banner, string runtime, IReadOnlyList<string> args, int hresult, string folder, bool fellBack)
     {
@@ -114,7 +114,7 @@ public static class DecisionLog
         var registration = hresult == 0
             ? "ok"
             : "refused (0x" + hresult.ToString("X8", CultureInfo.InvariantCulture) + ")";
-        var fallback = fellBack ? " (fallback: the folder beside the executable cannot be written)" : string.Empty;
+        var fallback = fellBack ? " (fallback: the log beside the executable cannot be written)" : string.Empty;
 
         return "Started " + banner + " on " + runtime + ", arguments: " + arguments
                + "; restart registration: " + registration + "; log folder: " + folder + fallback;
