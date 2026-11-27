@@ -167,9 +167,9 @@ commits have their hashes:
 - Two decision records where the plan had one for the owner's choices: ADR 0095 for CR-02 and
   ADR 0096 for CR-04, each in the commit of its fix. ADR 0096 supersedes part of ADR 0072, and
   both sides of a supersession have to be committed with the code that makes it true.
-- CR-05: the owner locked the workstation at 08:54. The sampler was started a moment after the
-  lock, so its first reading was taken by a process started behind it, which is the case the
-  fix is for: 26 readings locked, 16 unlocked, and three unlocked readings from 08:36.
+- CR-05: the owner locked the workstation at 08:54:14, by the tray copy's log. The sampler's
+  first reading is of 08:54:18, so its process was started behind the lock, which is the case
+  the fix is for: 26 readings locked, 16 unlocked, and three unlocked readings from 08:36.
 - **The probe ran the application's real start-up, which the plan said it would not.** Its
   `crash` mode, and a control added beside it, constructed `App`. WPF's `Application`
   constructor queues the Startup callback, whether or not `Run` is called, so `App.OnStartup`
@@ -195,3 +195,42 @@ commits have their hashes:
 - Not done here, and listed for the owner's copy after the merge: the log after a start behind
   a lock (CR-05), `--detect 20` with the clock set back (CR-03), a key typed on the keyboard
   over Settings (CR-01). CR-04 has nothing to provoke at will.
+
+## The review of the branch (2026-11-27)
+
+The owner asked for a review of the branch before the merge. It reported ten things, none of
+them a fault it could show. What became of each, in `240f348` unless another place is named:
+
+- **A start behind a lock resumed on an unlock event and nothing else**, and what Windows
+  reports at a sign-in had not been measured. The owner chose a safety net over a measurement
+  at a sign-in: the timer runs and a tick asks again every ten seconds, and a workstation found
+  unlocked resumes without a reminder (ADR 0094, rewritten on the branch; R-123, R-125, R-112).
+  Every second was the first idea; the question then measured at 2 to 30 ms a call, six runs
+  of 1000, so it is asked as often as the activity monitor is read.
+- **An Esc held past the repeat delay still cancels Settings.** Not new with the branch; the
+  owner had it entered in the review file as U8.
+- **No test pinned when and how often the lock state is read.** The fake monitor now counts the
+  questions and notes one asked before its `Start`;
+  `R123_Start_asks_whether_the_workstation_is_locked_once_and_after_the_monitor_is_started`
+  failed with a second read put in before `_monitor.Start()` (`Expected: 1`, `Actual: 2`).
+- **A lock that lands while the copy starts was logged twice.** A lock heard while a start
+  behind a lock still waits writes no line and ends the asking.
+- **The adapter threw where its contract says "not locked"** when the function cannot be
+  called. It catches the two exceptions of a missing library or entry point.
+- **The crash dialog lost its owner window.** Measured with the probe, Settings being the
+  foreground window when the error came: the dialog had no owner, was the foreground window and
+  had no visible window above it. Nothing changed; ADR 0096 has the measurement.
+- **R-081 said the stopwatch was "checked by a run"** that never set the clock. The row now
+  says what was run and what was not.
+- **"Taken by a process started behind the lock" cited nothing.** The two times, 08:54:14 in
+  the tray copy's log and 08:54:18 for the first reading, are beside the claim in R-123,
+  ADR 0094, the review file and above.
+- **CR-03 was fixed with no failing test first.** Kept as the exception the plan had approved;
+  the review entry now names it as one.
+- **The design index and `CLAUDE.md` did not point to the new lock code.** Both do, and
+  `CLAUDE.md` has the rule.
+
+One test written on this branch changed with the safety net:
+`R123_A_start_behind_a_lock_counts_and_reads_nothing_until_the_unlock` expected the timer
+stopped after a start behind a lock and now expects it running, because R-123 changed first.
+No test that was on `main` changed.

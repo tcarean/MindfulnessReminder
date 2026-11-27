@@ -35,7 +35,7 @@ first review.
 | CR-02 | S3 | `--detect` with a number too large for an `int` takes one reading, not ten minutes | fixed in `ce039f1` |
 | CR-03 | S3 | `--detect <seconds>` measures its run on the wall clock | fixed in `679255d` |
 | CR-04 | S3 | The tray menu works under the crash dialog: Exit is followed by a restart, Save stores and does not apply | fixed in `3c70ee6` |
-| CR-05 | S3 | A copy started in a locked session counts down, reads the input and shows reminders behind the lock | fixed in `2c6aab0` |
+| CR-05 | S3 | A copy started in a locked session counts down, reads the input and shows reminders behind the lock | fixed in `2c6aab0` and `240f348` |
 | CR-06 | S3 | When a tick sees the key that locks, the reminder that was open is gone after the unlock | open |
 | CR-07 | S4 | A tick between a lock and an unlock reads the input and can show the idle reminder | fixed in `2c6aab0` |
 | CR-08 | S4 | `Suppression` cleared at an unlock and at a return from idle is pinned by no test | open |
@@ -61,8 +61,11 @@ An entry not marked is open, and a fix session takes the first open one in "Sugg
 **Sixteen entries are open: CR-06 and CR-08 to CR-22.** On 2026-11-27 the owner asked for the
 first five to be fixed in one session; CR-01 to CR-05 were, and CR-07 with CR-05, as its entry
 asks (`docs/plans/2026-11-27-fix-the-first-five-findings-of-the-second-review.md`). The owner
-made the choices CR-02 and CR-04 left open (ADR 0095, ADR 0096) and left Q8 open. The next open
-entry is CR-06, which waits for the owner's choice.
+made the choices CR-02 and CR-04 left open (ADR 0095, ADR 0096) and left Q8 open. A review of
+that branch the same day found ten things, none of them a fault it could show; what became of
+each is in the plan, under "The review of the branch", and the one that changed code is in
+CR-05's status (`240f348`). It also left one more unverified claim, U8. The next open entry is
+CR-06, which waits for the owner's choice.
 
 **No S1 and no S2 was found.** For a workstation that is unlocked when the copy starts, the five
 reviewers and the probes found the three reminders appearing, being held back and replacing one
@@ -187,7 +190,9 @@ either says "to be observed in the owner's copy".
   clock back, which takes an elevated prompt and moves the clock under the owner's tray copy.
   After the fix, `--detect 3` of the task's build showed its dialog 4.4 s after the start, with
   `Watched for 3 seconds.` and the line `0:01 - 0:03   mic off, camera off, Normal   ->  None`.
-  Left for the owner: `--detect 20` with the clock set back during the run.
+  Left for the owner: `--detect 20` with the clock set back during the run. This is an
+  exception to the rule "Test before fix", approved with the plan: the choice of clock sits in
+  `App.ShowDetection`, where no test reaches, and nothing fails if the wall clock is put back.
 
 ### CR-04. The tray menu works under the crash dialog: Exit is followed by a restart, Save stores and does not apply
 
@@ -258,19 +263,29 @@ either says "to be observed in the owner's copy".
   checked against the documentation (`WTSQuerySessionInformation` with `WTSSessionInfoEx` is
   the candidate). The Core half is a test on `FakeSessionMonitor` given a state; the adapter is
   looked at by starting a copy while locked. One fix task with CR-07.
-- Status: fixed in `2c6aab0` (2026-11-27), with CR-07. `ISessionMonitor.IsLocked` is read once
-  by `Start`, after the monitor is started; a start that finds the workstation locked suspends
-  the schedule, starts no timer, reads no input and writes `Workstation locked at the start`
+- Status: fixed in `2c6aab0` and `240f348` (2026-11-27), with CR-07. `ISessionMonitor.IsLocked`
+  is read once by `Start`, after the monitor is started; a start that finds the workstation
+  locked suspends the schedule, reads no input and writes `Workstation locked at the start`
   (R-123, R-112, R-024). The adapter asks `WTSQuerySessionInformationW` for `WTSSessionInfoEx`
   (`WindowsSessionLock`, ADR 0094). Checked against Microsoft's pages, and measured with the
   owner locking the workstation, by a throwaway program that called the adapter's own function
-  once a second: `SessionFlags` 1 while unlocked, 0 in each of the 26 readings of the lock, the
-  first of them taken by a process started behind it, 1 again after the unlock. Four tests, red
-  before the fix; the one of this entry's scenario, a periodic reminder due behind the lock and
-  then the first key of the PIN, with the unlock reminder off, gave `Collection: ["Look away
-  from the screen", "You were away"]` where nothing is expected. Left for the owner: the log of
-  their copy after the next start behind a lock has the new line and no reminder line before
-  `Workstation unlocked`. Not measured: a remote session.
+  once a second: `SessionFlags` 1 while unlocked, 0 in each of the 26 readings of the lock, 1
+  again after the unlock. The tray copy's log has that lock at 08:54:14 and the first of the 26
+  readings is of 08:54:18, by a process started for the run, so behind the lock. Four tests,
+  red before the fix; the one of this entry's scenario, a periodic reminder due behind the lock
+  and then the first key of the PIN, with the unlock reminder off, gave `Collection: ["Look
+  away from the screen", "You were away"]` where nothing is expected.
+  `240f348` came of the review of the branch, which found that `2c6aab0` left a start behind a
+  lock waiting for an unlock event and nothing else, where nobody had measured what Windows
+  reports at a sign-in. The owner chose a safety net: until an unlock or a lock is heard, the
+  timer runs and a tick asks `IsLocked` again every ten seconds, the question costing 2 to 30
+  ms a call when measured; a tick that finds the workstation unlocked resumes without a
+  reminder and writes `Workstation found unlocked`. Seven more tests, six of them red before
+  it. The same commit has a lock heard during such a start write no second line, and the
+  adapter read "not locked" when the function cannot be called. Left for the owner: the log of
+  their copy after the next start behind a lock has `Workstation locked at the start`, no
+  reminder line before the unlock, and shows whether `Workstation found unlocked` ever comes
+  without `Workstation unlocked` after it. Not measured: a remote session, a sign-in.
 
 ### CR-06. When a tick sees the key that locks, the reminder that was open is gone after the unlock
 
@@ -319,11 +334,14 @@ the fault named, then green against the code as it is.
   tick, expecting no message: failed, a reminder having been shown.
 - Direction: `RunTick` returns at once while the schedule is suspended; the probe is the test.
   One fix task with CR-05.
-- Status: fixed in `2c6aab0` (2026-11-27), with CR-05. `HandleTick` returns at once while the
-  schedule is suspended, before it looks at the window, so what the lock left for the first
-  tick after the unlock stays as it left it. The probe is
+- Status: fixed in `2c6aab0` (2026-11-27), with CR-05. While the schedule is suspended
+  `HandleTick` reads no input and shows nothing, and it does not look at the window, so what
+  the lock left for the first tick after the unlock stays as it left it. The probe is
   `R123_A_tick_behind_a_lock_reads_nothing_and_shows_nothing`, red before the fix (`Collection:
   ["You were away"]`); it also expects that neither the input nor the activity monitor is read.
+  Since `240f348` a tick after a start behind a lock asks one thing, whether the workstation is
+  still locked (CR-05); after a lock that was heard it still does nothing, and the test counts
+  the questions to show it.
 
 ### CR-08. `Suppression` cleared at an unlock and at a return from idle is pinned by no test
 
@@ -768,6 +786,13 @@ observes it.
   start the new copy before the old process's handle is closed, that copy would exit silently
   as a second instance (R-002) and nothing would come back. The record says "0.2 s after the
   exit" and does not say whether the probe held a mutex.
+- **U8. An Esc held past the keyboard's repeat delay still cancels Settings behind a reminder.**
+  Raised by the review of the branch that fixed CR-01, on 2026-11-27, from reading: the fix
+  handles the key-down that closes the reminder, and the repeats the keyboard sends while the
+  key stays down (after 250 ms to 1 s) arrive once the reminder is gone, at the Settings
+  window, whose `Cancel` is `IsCancel`. It was so before the fix as well. Left by the owner as
+  a claim. To check: Settings open with an edit, a reminder over it (a one-minute interval),
+  Esc held for a second.
 
 ## Rejected claims
 
@@ -842,7 +867,7 @@ By severity, then by what unblocks what. Each line is one task.
 
 1. CR-01: one line and the probe again. Nothing to decide. Done on 2026-11-27 (`63e8678`).
 2. CR-05 with CR-07, after a sentence for R-123: the one finding whose premise is in the
-   owner's log. Done on 2026-11-27 (`2c6aab0`).
+   owner's log. Done on 2026-11-27 (`2c6aab0`, `240f348`).
 3. CR-02 with CR-03: the two faults of `--detect`; CR-02 after the owner's choice. Done on
    2026-11-27 (`ce039f1`, `679255d`).
 4. CR-04, with Q8 decided beside it: both are about the crash dialog. CR-04 done on 2026-11-27
