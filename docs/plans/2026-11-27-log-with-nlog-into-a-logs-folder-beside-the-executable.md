@@ -242,9 +242,11 @@ checked here:
 No behavioural defect. The share mode is NLog 6.2.2's exactly (`CreateFileStream`: `Append`,
 `Write`, `FileShare.Read`, and `Delete` with `EnableFileDelete`, the default), and against every
 holder the reviewer tried the new probe agrees with NLog writing alone: writers sharing writes
-fail both, readers sharing writes pass both (Git for Windows' `tail -f` included), readers not
-sharing writes fail both. Editors, Defender, the indexer, the exit of the previous copy and a
-restart after a crash change nothing. The new test is the only one that fails with the old
+fail both, readers sharing writes pass both, readers not sharing writes fail both. Measured:
+Git for Windows' `tail -f` keeps the file open and the log stays beside; `Get-Content -Wait`
+does not keep it open. Reasoned, not measured: editors read and close, Defender scans below the
+share checks, the indexer and user-mode scanners read sharing writes, the previous copy closes
+its log before the mutex, and a restart after a crash comes once the process has ended. The new test is the only one that fails with the old
 mode. Three findings, checked here:
 
 1. Nothing tested that a reader sharing writes passes the probe: with the probe tightened to
@@ -256,3 +258,21 @@ mode. Three findings, checked here:
 3. The reason given for removing the `.logx` check was .NET 8's matcher; the real one is that no
    8.3 short name can start with the 20-character prefix, so the removal holds under any matcher.
    The comment in `LogFiles`, the test's and round 4's record say so.
+
+### Round 6, of `e070875` (the fixes of round 5 alone), the last the owner allowed
+
+No behavioural defect; the three claims hold. The new test proves its name and is reliable (80
+runs of the class across eight processes, 29 of 29 each time); NLog's handle measured as
+`Write` access sharing `Read` and `Delete`, as the probe; the 8.3 wording is true (a short name
+is at most 12 characters). Two text findings, checked here:
+
+1. The new test's comment said any probe tighter than NLog's share mode fails it; one that stops
+   sharing deletes does not (all 29 tests passed with `FileShare.Read`), since the reader holds
+   no delete access, nor does `tail -f`. The comment now says what the test pins. Not added: a
+   holder with delete access, which a `FileStream` cannot ask for; the cost of the gap is a
+   needless fallback, never a line.
+2. Round 5's record gave editors, Defender and the indexer as tried; only `tail -f` and
+   `Get-Content -Wait` were measured. The record now says which was measured and which reasoned.
+
+Six rounds have run, so the loop ends here: the fixes of round 6 are two comments, reviewed by
+no seventh round.

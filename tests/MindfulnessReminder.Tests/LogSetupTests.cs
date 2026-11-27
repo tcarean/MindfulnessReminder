@@ -446,9 +446,10 @@ public sealed class LogSetupTests : IDisposable
 
     /// <summary>
     /// The owner reads the log while a copy starts, with a tool that keeps it open and shares
-    /// writes (`tail -f`): NLog writes beside it, so the probe must pass too, and a probe tighter
-    /// than NLog's share mode would send every such start to the fallback (the fifth review of
-    /// the branch, 2026-11-27).
+    /// writes (`tail -f`): NLog writes beside it, so the probe must pass too. A probe that stopped
+    /// sharing reads would send every such start to the fallback, and fails this test; one that
+    /// stopped sharing deletes would not fail it, since the reader holds no delete access (the
+    /// fifth and sixth reviews of the branch, 2026-11-27).
     /// </summary>
     [Fact]
     public void R110_A_reader_that_shares_writes_leaves_the_log_beside_the_executable()
