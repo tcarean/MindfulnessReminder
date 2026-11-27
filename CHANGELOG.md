@@ -16,6 +16,9 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 - Esc on a reminder that appeared over the Settings window no longer leaves the keyboard focus
   on `Cancel` there, where the next Space or Enter closed Settings and lost the edits: the
   focus is back in the box it was in (R-071).
+- `--detect` with a number of seconds too large for a 32-bit integer, such as
+  `--detect 99999999999`, watches for ten minutes, as every duration above ten minutes does.
+  It used to take a single reading (R-082; ADR 0095).
 
 ## [1.6.0] - 2026-11-27
 

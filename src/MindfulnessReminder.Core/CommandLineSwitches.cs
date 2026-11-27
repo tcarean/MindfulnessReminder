@@ -16,6 +16,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 using System.Globalization;
+using System.Numerics;
 
 namespace MindfulnessReminder.Core;
 
@@ -196,19 +197,24 @@ public static class CommandLineSwitches
     /// <summary>Reads the value of <c>--detect</c> as a duration.</summary>
     /// <param name="text">The value as written; not null.</param>
     /// <returns>
-    /// That many seconds, at most <see cref="MaxDetectDuration"/>; zero when the text is not a
-    /// whole number above zero in the invariant culture.
+    /// That many seconds, at most <see cref="MaxDetectDuration"/>, however many digits the
+    /// number has; zero when the text is not a whole number above zero in the invariant
+    /// culture.
     /// </returns>
     private static TimeSpan Seconds(string text)
     {
-        if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
+        // A number of any length, not an int: one too large for 32 bits is still a duration
+        // above ten minutes, and read as an int it did not parse and took the single reading,
+        // the opposite of what was asked (R-082, ADR 0095).
+        if (!BigInteger.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value)
             || value <= 0)
         {
             return TimeSpan.Zero;
         }
 
-        var wanted = TimeSpan.FromSeconds(value);
-        return wanted > MaxDetectDuration ? MaxDetectDuration : wanted;
+        return value > (long)MaxDetectDuration.TotalSeconds
+            ? MaxDetectDuration
+            : TimeSpan.FromSeconds((long)value);
     }
 
     /// <summary>

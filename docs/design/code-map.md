@@ -62,7 +62,8 @@
     the two ways of finding one in the arguments, so App parses and Core decides on the same
     strings; `TryGetPreviewText`, which says whether `--preview` was given and picks the text
     it shows; and `TryGetDetectDuration`, which reads how long `--detect` watches for, with
-    its fallback to one reading and its ten-minute cap (`MaxDetectDuration`). App asks these
+    its fallback to one reading and its ten-minute cap (`MaxDetectDuration`), which holds for a
+    number of any length (ADR 0095). App asks these
     two and parses nothing itself.
   - `ApplicationRestart.cs` — the values handed to `RegisterApplicationRestart` (the command
     line `--restarted`, `RESTART_NO_REBOOT`) and the two decisions around them: which start
