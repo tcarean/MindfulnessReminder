@@ -24,12 +24,15 @@ the mutex is free opens the same file. `--preview`, `--detect` and a second copy
    the folder, a probe file `MindfulnessReminder.probe-<pid>-<guid>.tmp` opened with
    `DeleteOnClose`, and opens for appending every file of the log (`LogFiles`: the plain
    `MindfulnessReminder.log`, then each `MindfulnessReminder_<NN>.log` by number), with the share
-   mode a reader leaves. Which file NLog 6.2.2 opens at a start depends on the sizes: the plain
-   one while it is short of the limit, else the newest rolled one, and with a plain file a byte
-   or so short of it, the rolled ones in turn until one is not full. The reviews of the branch
-   found a read-only plain file passing a probe of the newest file alone, then a read-only rolled
-   file between the two passing a probe of both, so the probe opens them all and leaves the rule
-   to NLog; a read-only file NLog would not have opened costs a fallback, never a line.
+   mode NLog's target opens a file with (`FileShare.Read | FileShare.Delete`), so a reader that
+   shares writes passes and a second writer does not. Which file NLog opens at a start depends on
+   the sizes and on its version, and this note does not restate the rule: the reviews of the
+   branch found a probe of the newest file alone, then one of the plain and the newest file, each
+   passing a read-only file NLog then opened, and two attempts at the rule in these texts wrong
+   in their details. The probe opens them all. A read-only file NLog would not have opened costs
+   a fallback, never a line, and a read-only old file sends every start to the fallback until it
+   is made writable or deleted (NLog cannot delete it either); the start line then says the log
+   beside the executable cannot be written, which R-110's probe defines it to mean.
    Without the append probe a read-only or locked file would pass and
    NLog would drop every line in silence; FlatCheck's review found that. Otherwise it
    takes `%LOCALAPPDATA%\MindfulnessReminder\Logs` after the same probe, and returns it even when

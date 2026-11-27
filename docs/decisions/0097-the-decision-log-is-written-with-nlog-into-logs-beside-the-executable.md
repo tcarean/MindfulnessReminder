@@ -83,6 +83,10 @@ answers Q12 of the second review (the hour repeated in autumn). NLog alone, with
 
 ## Consequences
 
+- A read-only file of the log, or one another program holds open for writing, sends every start to
+  the fallback, whichever file NLog would have opened, until it is made writable, closed or
+  deleted; the start line says so (R-111). The probe asks every file rather than repeat NLog's
+  choice, which two reviews of the branch found stated wrongly in these texts.
 - The log is where the executable is. A copy run from `artifacts/<version>/` loses its log at the
   next `release.ps1 -Build` of that version, and each version has its own; the README says so.
   The old `log.txt` and `log.1.txt` stay where they were, untouched.

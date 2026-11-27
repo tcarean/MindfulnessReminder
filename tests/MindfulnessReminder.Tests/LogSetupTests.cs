@@ -306,6 +306,7 @@ public sealed class LogSetupTests : IDisposable
         File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_02.log"), "x");
         File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_9.log"), "x");
         File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_x.log"), "x");
+        // .NET 8 matches a pattern against the long name only: a longer extension is not listed.
         File.WriteAllText(Path.Combine(BesideLogs, "MindfulnessReminder_03.logx"), "x");
         File.WriteAllText(Path.Combine(BesideLogs, "Other_99.log"), "x");
 
@@ -417,6 +418,29 @@ public sealed class LogSetupTests : IDisposable
             file.For(LogSetup.ProcessLogger).Write("fell back");
         }
 
+        Assert.EndsWith(" Process fell back", File.ReadAllLines(Path.Combine(FallbackLogs, LogSetup.FileName))[0]);
+    }
+
+    /// <summary>
+    /// Another program writes the plain file and shares it for writing: NLog opens it sharing
+    /// reads only, so it would be refused and drop every line. The probe asks with NLog's own
+    /// share mode and is refused the same way (the fourth review of the branch, 2026-11-27).
+    /// </summary>
+    [Fact]
+    public void R110_A_file_another_program_writes_sends_the_log_to_the_fallback()
+    {
+        Directory.CreateDirectory(BesideLogs);
+        var plain = Path.Combine(BesideLogs, "MindfulnessReminder.log");
+        File.WriteAllText(plain, "held");
+
+        using (new FileStream(plain, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+        {
+            using var file = LogSetup.Open(Beside, FallbackRoot);
+            Assert.True(file.FellBack);
+            file.For(LogSetup.ProcessLogger).Write("fell back");
+        }
+
+        Assert.Equal("held", File.ReadAllText(plain));
         Assert.EndsWith(" Process fell back", File.ReadAllLines(Path.Combine(FallbackLogs, LogSetup.FileName))[0]);
     }
 

@@ -210,3 +210,27 @@ and the test agree word for word; the share mode is as the comment now says (NLo
    the sizes. `R110_A_read_only_rolled_file_between_the_plain_and_the_newest_one_sends_the_log_to_the_fallback`,
    red before (`Expected: True`, `Actual: False`). Also corrected: round 2's record said "four
    fixes" for round 1's five.
+
+### Round 4, of `1299ac9` (the fix of round 3 alone)
+
+No behavioural defect: probing every file closes the hole in every state NLog 6.2.2 produces
+(it only ever opens the plain file or `_{n:00}`), the new test is the only one of 27 that fails
+with the old probe, and the states NLog leaves itself (2000 lines and 60 restarts up to `_200`,
+NLog's own empty plain file beside five rolled ones) never fall back. `LogFiles` orders `_99`
+before `_100` and skips overflowing and malformed numbers without throwing. Three findings,
+checked here:
+
+1. The texts still restated NLog's rule, wrongly in details: an empty plain file beside rolled
+   ones sends the line to the newest rolled file, a full plain file goes straight to the newest
+   one, and the walk through the rolled files happens only at exactly the limit less one byte.
+   The rule is no longer stated: `LogFiles`' comment and `logging.md` say it depends on the sizes
+   and the version, and the consequence the texts had left out is in R-110, the ADR and the note:
+   a read-only old file sends every start to the fallback until it is cleared.
+2. The `.logx` check in `LogFiles` was dead on .NET 8, whose enumeration matches the long name
+   only (measured: `MindfulnessReminder_03.logx` never listed, its short name `MINDFU~1.LOG`
+   notwithstanding); with it removed the tests passed. Removed; the test line stays, with a
+   comment, as the pin of the platform behaviour the code now relies on.
+3. Before this commit, the probe opened files sharing writes while NLog shares reads only, so a
+   file another program writes and shares passed the probe and NLog dropped every line. The
+   probe now uses NLog's share mode. `R110_A_file_another_program_writes_sends_the_log_to_the_fallback`,
+   red before (`Expected: True`, `Actual: False`).

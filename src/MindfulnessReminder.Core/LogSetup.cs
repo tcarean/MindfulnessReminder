@@ -162,9 +162,8 @@ public static class LogSetup
     /// <summary>
     /// Every file of the log in <paramref name="folder"/>: <see cref="FileName"/> when it exists,
     /// then each <c>MindfulnessReminder_&lt;NN&gt;.log</c> by its number, so the last is the newest
-    /// of the rolling. NLog may open any of them at a start: the plain one while it is short of
-    /// the limit, and, when that one is full or nearly so, the rolled ones in turn until one is
-    /// not full. Its rule moves with its version, so <see cref="CanWrite"/> opens them all.
+    /// of the rolling. Which of them NLog opens at a start depends on their sizes and on NLog's
+    /// version, so <see cref="CanWrite"/> opens them all and this note does not say which.
     /// </summary>
     /// <param name="folder">The log folder; must exist.</param>
     /// <returns>The files' full paths, the plain one first, then the rolled ones by number; empty when the log has no file yet.</returns>
@@ -172,14 +171,10 @@ public static class LogSetup
     {
         var rolled = new List<(int Number, string Path)>();
 
+        // .NET 8 matches the pattern against the long name only, so a longer extension
+        // (".logx") is not listed (measured by the fourth review of the branch, 2026-11-27).
         foreach (var file in Directory.EnumerateFiles(folder, FileStem + "_*.log"))
         {
-            // The pattern also matches a longer extension (".logx") on Windows; only ".log" counts.
-            if (!string.Equals(Path.GetExtension(file), ".log", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
             var suffix = Path.GetFileNameWithoutExtension(file)[(FileStem.Length + 1)..];
             if (int.TryParse(suffix, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
             {
@@ -234,12 +229,14 @@ public static class LogSetup
 
     /// <summary>
     /// Creates <paramref name="folder"/>, a probe file in it, deleted when closed, and opens for
-    /// appending every file of the log there (<see cref="LogFiles"/>). A read-only or locked one
-    /// would pass the folder's probe and, when NLog opens it, lose every line in silence; which
-    /// one NLog opens depends on the sizes and on its version, so the probe asks them all, at the
-    /// price of a fallback for a file NLog would not have opened. A file another copy of the
-    /// application holds open, as one in a second Windows session does, refuses too, so that copy
-    /// falls back to its own folder instead of losing its lines (ADR 0097).
+    /// appending every file of the log there (<see cref="LogFiles"/>), with the share mode NLog's
+    /// file target opens it with. A read-only or locked one would pass the folder's probe and,
+    /// when NLog opens it, lose every line in silence; which one NLog opens depends on the sizes
+    /// and on its version, so the probe asks them all, at the price of a fallback for a file NLog
+    /// would not have opened: a read-only old file sends every start to the fallback until it is
+    /// made writable or deleted. A file another copy of the application holds open, as one in a
+    /// second Windows session does, refuses too, and so does one another program writes, so the
+    /// start falls back to its own folder instead of losing its lines (ADR 0097).
     /// </summary>
     /// <param name="folder">The folder to check.</param>
     /// <returns><c>true</c> when the folder, the probe and every file of the log can all be written.</returns>
@@ -257,7 +254,9 @@ public static class LogSetup
 
             foreach (var file in LogFiles(folder))
             {
-                using (new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+                // NLog's own share mode (FileTarget.CreateFileStream, EnableFileDelete on): a
+                // reader that shares writes passes it, as NLog would; a second writer does not.
+                using (new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.Read | FileShare.Delete))
                 {
                 }
             }
