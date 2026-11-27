@@ -13,6 +13,9 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
   lock, and the first key of the PIN could bring the idle reminder, also for someone who had
   switched the unlock reminder off. The decision log says `Workstation locked at the start`
   (R-123; ADR 0094).
+- Esc on a reminder that appeared over the Settings window no longer leaves the keyboard focus
+  on `Cancel` there, where the next Space or Enter closed Settings and lost the edits: the
+  focus is back in the box it was in (R-071).
 
 ## [1.6.0] - 2026-11-27
 

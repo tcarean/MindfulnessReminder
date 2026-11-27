@@ -156,14 +156,19 @@ public partial class BreakWindow : Window
         }
     }
 
-    /// <summary>Closes the window on Esc.</summary>
-    /// <param name="e">The key that was pressed.</param>
+    /// <summary>Closes the window on Esc, and keeps the key to itself (R-071).</summary>
+    /// <param name="e">The key that was pressed; Esc is marked handled.</param>
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
 
         if (e.Key == Key.Escape)
         {
+            // Handled before the window closes. An Esc left unhandled goes on to WPF's search
+            // for a cancel button, and by then the window that is active is the one behind:
+            // the focus of a Settings window being typed in moved to its Cancel button, where
+            // the next Space or Enter threw the edits away (measured on 2026-11-27).
+            e.Handled = true;
             Close();
         }
     }
