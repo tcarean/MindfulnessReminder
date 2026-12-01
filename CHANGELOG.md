@@ -48,6 +48,13 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
   followed by a restart of the copy just exited, and a Save in Settings stored values that
   were not applied (R-076; ADR 0096).
 
+### Internal
+
+- Five git commands that only read, `git ls-tree`, `git merge-base`, `git show`,
+  `git rev-parse` and `git worktree list`, run without a permission prompt, and the prompt for
+  `git merge` no longer catches `git merge-base`; every merge, push, rebase, tag and forced
+  branch delete still asks (ADR 0098).
+
 ## [1.6.0] - 2026-11-27
 
 ### Added
