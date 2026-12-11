@@ -67,12 +67,12 @@ public sealed class ReleaseTests : IDisposable
     [Fact]
     public void OffMain_IsRefused_BeforeAnythingRuns()
     {
-        Git("switch", "-q", "-c", "claude/Task");
+        Git("switch", "-q", "-c", "feature/Task");
 
         (int exitCode, string output) = Release("2.3.0", "-NoPublish");
         Assert.Equal(1, exitCode);
         Assert.Contains("A release is cut on main", output);
-        Assert.Contains("branch 'claude/Task'", output);
+        Assert.Contains("branch 'feature/Task'", output);
         AssertNothingChanged();
     }
 
@@ -312,7 +312,7 @@ public sealed class ReleaseTests : IDisposable
 
         WriteProcessJson("""{ "project": "src/Lib/Lib.csproj", "output": "lib" }""", zip: "Proj-{version}-win-x64.zip");
         Commit("Zip the release");
-        Git("switch", "-q", "-c", "claude/Task");
+        Git("switch", "-q", "-c", "feature/Task");
         byte[] props = File.ReadAllBytes(Path.Combine(_project, "Directory.Build.props"));
         byte[] changelog = File.ReadAllBytes(Path.Combine(_project, "CHANGELOG.md"));
 
@@ -509,7 +509,7 @@ public sealed class ReleaseTests : IDisposable
         File.WriteAllText(Path.Combine(_project, "scripts", "verify.ps1"),
             "Set-Content -LiteralPath (Join-Path (Split-Path -Parent $PSScriptRoot) 'ran.txt') -Value ('verify ' + ($args -join ' ')).Trim()\nexit 0\n");
         Commit("Released 2.3.0");
-        Git("switch", "-q", "-c", "claude/Task");
+        Git("switch", "-q", "-c", "feature/Task");
 
         (int exitCode, string output) = Build();
         Assert.True(exitCode == 0, output);
@@ -588,10 +588,7 @@ public sealed class ReleaseTests : IDisposable
         string folder = Path.Combine(_project, "artifacts", "2.3.0");
         Directory.CreateDirectory(folder);
         File.WriteAllText(Path.Combine(folder, "LICENSE"), "kept\n");
-        string ping = Path.Combine(folder, "PING.EXE");
-        File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), ping);
-        using Process running = Process.Start(new ProcessStartInfo(ping, "-n 60 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true })
-            ?? throw new InvalidOperationException("Could not start the copy of ping.exe.");
+        using Process running = StartPingIn(folder);
         try
         {
             (int exitCode, string output) = Release("2.3.0", "-PublishOnly");
@@ -602,8 +599,7 @@ public sealed class ReleaseTests : IDisposable
         }
         finally
         {
-            running.Kill();
-            running.WaitForExit();
+            Stop(running);
         }
     }
 
@@ -729,13 +725,17 @@ public sealed class ReleaseTests : IDisposable
         return ScriptRunner.RunScript(_project, ReleaseScript, ["-Build", .. args]);
     }
 
-    /// <summary>Starts a copy of ping.exe from <paramref name="folder"/>, created when absent, for about a minute: a program running from that folder.</summary>
+    /// <summary>
+    /// Starts a copy of ping.exe from <paramref name="folder"/>, created when absent: a program
+    /// running from that folder. The test stops it; left alone it runs for an hour, since on a
+    /// busy machine the script can take longer than a minute to look for it.
+    /// </summary>
     private static Process StartPingIn(string folder)
     {
         Directory.CreateDirectory(folder);
         string ping = Path.Combine(folder, "PING.EXE");
         File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), ping, overwrite: true);
-        return Process.Start(new ProcessStartInfo(ping, "-n 60 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true })
+        return Process.Start(new ProcessStartInfo(ping, "-n 3600 127.0.0.1") { UseShellExecute = false, CreateNoWindow = true })
             ?? throw new InvalidOperationException("Could not start the copy of ping.exe.");
     }
 

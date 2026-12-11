@@ -1,7 +1,7 @@
 # 0019. A worktree folder the assistant makes is named after its branch
 
 Date: 2026-09-27
-Status: accepted 2026-09-27; the desktop app's worktree superseded by 0027
+Status: accepted 2026-09-27; the desktop app's worktree superseded by 0027; the claude/ prefix of the branch superseded by 0099
 
 ## Context
 
@@ -28,7 +28,9 @@ generated folder with the task's name.
 
 - **The full branch name as a path** (`.claude/worktrees/claude/<Task-name>`). A folder per
   prefix with one level more, for no reader; every worktree the assistant makes starts with the
-  same prefix.
+  same prefix. (Restated 2026-12-11: since ADR 0099 there are three prefixes, so two branches
+  with the same task name would want one folder. The folder still leaves the prefix out; the
+  task's name is one no other worktree has.)
 - **A short slug** (`share-skills`). What the rule replaces: clear the day it is made, and it
   has to be matched to its branch by hand.
 - **Move the app's worktree after the rename** (`git worktree move`). The session's working

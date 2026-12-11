@@ -54,6 +54,9 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
   `git rev-parse` and `git worktree list`, run without a permission prompt, and the prompt for
   `git merge` no longer catches `git merge-base`; every merge, push, rebase, tag and forced
   branch delete still asks (ADR 0098).
+- A task branch is named by the kind of its task, `feature/`, `fix/` or `chore/`, where every
+  one used to be `claude/`; the commit hooks know the three prefixes and no longer `claude/`
+  (ADR 0099).
 
 ## [1.6.0] - 2026-11-27
 

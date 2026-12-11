@@ -54,7 +54,7 @@ public sealed class VerifyScopeTests : IDisposable
     [Fact]
     public void OnACleanBranch_NothingChanged()
     {
-        Git("switch", "-q", "-c", "claude/Task");
+        Git("switch", "-q", "-c", "feature/Task");
         Assert.Equal("False", Probe());
     }
 
@@ -65,7 +65,7 @@ public sealed class VerifyScopeTests : IDisposable
     [InlineData("committed")]
     public void AChangeUnderScripts_OnABranchOffMain_CountsInEveryState(string state)
     {
-        Git("switch", "-q", "-c", "claude/Task");
+        Git("switch", "-q", "-c", "feature/Task");
         string script = Path.Combine(_repo, "scripts", "probe.ps1");
         string extra = Path.Combine(_repo, "scripts", "extra.ps1");
         switch (state)
@@ -92,7 +92,7 @@ public sealed class VerifyScopeTests : IDisposable
     [Fact]
     public void AChangeOutsideThePaths_DoesNotCount()
     {
-        Git("switch", "-q", "-c", "claude/Task");
+        Git("switch", "-q", "-c", "feature/Task");
         File.AppendAllText(Path.Combine(_repo, "src", "X.cs"), "// task\n");
         Commit("Change the code");
         File.AppendAllText(Path.Combine(_repo, "src", "X.cs"), "// more\n");
@@ -117,7 +117,7 @@ public sealed class VerifyScopeTests : IDisposable
     public void WithOnlyTheRemotesMain_TheBranchIsComparedWithIt()
     {
         Git("update-ref", "refs/remotes/origin/main", "main");
-        Git("switch", "-q", "-c", "claude/Task");
+        Git("switch", "-q", "-c", "feature/Task");
         Git("branch", "-q", "-D", "main");
         File.AppendAllText(Path.Combine(_repo, "src", "X.cs"), "// task\n");
         Commit("Change the code");
@@ -139,7 +139,7 @@ public sealed class VerifyScopeTests : IDisposable
         File.WriteAllText(Path.Combine(_repo, "scripts", "gained.ps1"), "# main gained this\n");
         Commit("Main gains a script");
         Git("update-ref", "refs/remotes/origin/main", "HEAD");
-        Git("switch", "-q", "-c", "claude/Task");
+        Git("switch", "-q", "-c", "feature/Task");
         File.AppendAllText(Path.Combine(_repo, "src", "X.cs"), "// task\n");
         Commit("Change the code");
         Assert.Equal("False", Probe());
@@ -149,7 +149,7 @@ public sealed class VerifyScopeTests : IDisposable
     [Fact]
     public void WithNoMainAtAll_EverythingCounts()
     {
-        Git("switch", "-q", "-c", "claude/Task");
+        Git("switch", "-q", "-c", "feature/Task");
         Git("branch", "-q", "-D", "main");
         Assert.Equal("True", Probe());
     }
@@ -166,7 +166,7 @@ public sealed class VerifyScopeTests : IDisposable
         Commit("Release from master");
         Assert.Equal("False", Probe());
 
-        Git("switch", "-q", "-c", "claude/Task");
+        Git("switch", "-q", "-c", "feature/Task");
         File.WriteAllText(Path.Combine(_repo, "scripts", "extra.ps1"), "# new\n");
         Commit("Add a script");
         Assert.Equal("True", Probe());

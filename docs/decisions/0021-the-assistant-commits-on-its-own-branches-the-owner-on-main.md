@@ -1,7 +1,7 @@
 # 0021. The assistant commits on its own claude/ branches; the owner commits on main and decides every merge
 
 Date: 2026-09-27
-Status: accepted 2026-09-27; the 72-character limit superseded by 0023 (100 characters); check-staged superseded by 0023
+Status: accepted 2026-09-27; the 72-character limit superseded by 0023 (100 characters); check-staged superseded by 0023; the claude/ branches the assistant commits on superseded by 0099
 Supersedes: 0007; 0010 in part (who runs the release commit and tag)
 
 ## Context
@@ -42,7 +42,10 @@ owner's; the assistant asks only for the merge.
   hook can, in the commit's own worktree.
 - **"Created by the assistant" tracked per session** (a list of branches the session made). The
   app's worktrees are made by the app, sessions end, and a later session continues a branch;
-  the `claude/` prefix already says whose branch it is and survives all of that.
+  the `claude/` prefix already says whose branch it is and survives all of that. (Restated
+  2026-12-11: since ADR 0099 the prefix says the kind of task, not whose branch it is. The list
+  stays rejected for the first three reasons; in its place there is the rule, and in the main
+  checkout the refusal of `pre-commit`.)
 - **Let push and rebase go too.** Not asked for: the assistant does not push, and a rebase
   rewrites history the owner may already have read.
 

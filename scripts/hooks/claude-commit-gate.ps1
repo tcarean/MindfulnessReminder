@@ -9,8 +9,8 @@
 #        short options (-anm), or git -c core.hooksPath=...;
 #     2. finds the folder the commit runs in (ADR 0020), and blocks the commit when
 #        the command names a folder it cannot find (a variable, a folder that does not exist);
-#     3. blocks the commit unless that folder is on a branch named claude/..., the branches the
-#        assistant creates: main, any other branch and a detached HEAD are the owner's, who
+#     3. blocks the commit unless that folder is on a task branch, named feature/..., fix/... or
+#        chore/... (ADR 0099): main, any other branch and a detached HEAD are the owner's, who
 #        commits there by hand (ADR 0021);
 #     4. asks git, in that folder, which files the commit takes (the staged ones, plus the
 #        changed tracked ones with -a) and finds the project of each: the nearest folder above
@@ -35,8 +35,10 @@
 #
 # WHO CALLS IT
 #   Claude Code, as a PreToolUse hook on its Bash and PowerShell tools, configured in
-#   .claude/settings.json (timeout 600 s); only when Claude Code runs in this project folder.
-#   Nobody calls it by hand. Windows only, like the settings that call it (powershell, cmd).
+#   .claude/settings.json; only when Claude Code runs in this project folder. Nobody calls it
+#   by hand. Windows only, like the settings that call it (powershell, cmd).
+#   Its timeout there is 3600 s: past it Claude Code lets the command run, so the limit has to
+#   outlast the gate, which took 1,634 s on a busy machine on 2026-12-11.
 #
 # RESULT (as Claude Code reads it)
 #   exit 0  let the command run
@@ -200,12 +202,15 @@ function Test-Commit {
             return 2
         }
 
-        # 3. Only on a branch the assistant created. git names the branch of the folder's own
-        #    worktree, so a task worktree commits while the main checkout stays on main.
+        # 3. Only on a task branch, told by its prefix (pre-commit lists the same three). git
+        #    names the branch of the folder's own worktree, so a task worktree commits while the
+        #    main checkout stays on main. A claude/ branch is what the desktop app makes when it
+        #    opens a worktree: the refusal says how a session renames it.
         $branch = @(Invoke-Git -C $folder branch --show-current) -join ''
-        if (-not $branch.StartsWith('claude/')) {
+        if ($branch -cnotmatch '^(feature|fix|chore)/') {
             $where = if ($branch) { "on $branch" } else { 'on a detached HEAD' }
-            [Console]::Error.WriteLine("Blocked: $folder is $where. A commit there is the owner's, made by hand (ADR 0021); the assistant commits only on the claude/ branch of its task.")
+            $rename = if ($branch -cmatch '^claude/(.+)$') { " If this branch was made for the session's task, rename it there by the kind of task, with fix/ or chore/ where that is the kind: git branch -m feature/$($Matches[1])" } else { '' }
+            [Console]::Error.WriteLine("Blocked: $folder is $where. A commit there is the owner's, made by hand (ADR 0021); the assistant commits only on the feature/, fix/ or chore/ branch of its task (ADR 0099).$rename")
             return 2
         }
 

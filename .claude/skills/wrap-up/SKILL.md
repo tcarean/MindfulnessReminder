@@ -61,24 +61,25 @@ does not apply.
     workings a reader needs and that no note covers gets a note with a `Covers:` sentence that
     names its files as paths, and a row in `docs/design/README.md`. The gate checks the index and
     the paths, not the text.
-11. If the commit's folder is the main checkout on a `claude/` branch, move the work to the
-    branch's own worktree first: the git hook refuses a session's commit there (ADR
-    0026). The main checkout is where the two lines of
-    `git rev-parse --absolute-git-dir --path-format=absolute --git-common-dir` are equal. On a
-    `claude/` branch in its own worktree, commit without asking (ADR 0021): one line,
+11. A task branch is named `feature/`, `fix/` or `chore/`; one the desktop app named `claude/` is
+    renamed first, with `git branch -m` (ADR 0099). If the commit's folder is
+    the main checkout on a task branch, move the work to the branch's own worktree first: the
+    git hook refuses a session's commit there (ADR 0026). The main checkout is where the two
+    lines of `git rev-parse --absolute-git-dir --path-format=absolute --git-common-dir` are
+    equal. On your task's branch in its own worktree, commit without asking (ADR 0021): one line,
     English, at most 100 characters, saying why. No body, no trailers, no `Co-Authored-By` (the
     summary from step 3 stays in the chat; the "what" is in the diff and, when it warrants one,
     the CHANGELOG). On a branch that changes `scripts/` or the process tests, the commit runs
-    the gate twice, in the Claude Code hook and in `pre-commit`, about six minutes: give it a
-    10-minute timeout, or run it in the background and wait for it.
-    Report the message and the short hash. On `main` or any branch not named `claude/`, do not
+    the gate twice, in the Claude Code hook and in `pre-commit`, about six minutes and many
+    times that on a busy machine: run it in the background and wait for it.
+    Report the message and the short hash. On `main` or any branch not made for the task, do not
     commit: propose the message and leave the commit to the owner (the commit hook refuses it
-    anyway). If the branch is ready to merge into `main`,
+    on any branch without a task prefix). If the branch is ready to merge into `main`,
     say so, suggest `/code-review main...<branch>` first if it has not run on this work, then
     ask: does the owner want you to run the merge, or will they do it by hand? Do nothing until
     they answer. The merge is `git merge --no-ff <branch>` in the main checkout, so that the git
     hooks see it: a fast-forward runs none (ADR 0022, 0026). A merge that brings a change to
-    `scripts/` or the process tests runs them in `pre-merge-commit`: give it a 10-minute timeout
+    `scripts/` or the process tests runs them in `pre-merge-commit`: run it in the background
     too. If a
     merge you run stops on conflicts, resolve them, `git add` the files and
     conclude with `git merge --continue`, never `git commit`, which the hook refuses on `main`;

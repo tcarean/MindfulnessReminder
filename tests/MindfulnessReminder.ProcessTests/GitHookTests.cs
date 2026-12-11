@@ -26,9 +26,9 @@ namespace MindfulnessReminder.ProcessTests;
 /// at all. These tests build a throwaway repository whose core.hooksPath is a copy of the real
 /// scripts/hooks/, holding one project, A, with a stub verify.ps1 that records that it ran and
 /// exits with a chosen code. Windows only: the hooks call powershell.exe. pre-commit also
-/// refuses a Claude Code session's commit on a claude/ branch in the main checkout
-/// (ADR 0026); a test plays that session by passing CLAUDECODE, which ScriptRunner removes
-/// otherwise.
+/// refuses a Claude Code session's commit on a task branch in the main checkout (ADR 0026), one
+/// named feature/, fix/ or chore/, or claude/, the prefix before these three (ADR 0099); a test
+/// plays that session by passing CLAUDECODE, which ScriptRunner removes otherwise.
 /// </summary>
 [Trait("Category", "Process")]
 public sealed class GitHookTests : IDisposable
@@ -54,7 +54,7 @@ public sealed class GitHookTests : IDisposable
         GitWithoutHooks("commit", "-q", "-m", "First");
 
         // A task branch that changes A, and main moving on elsewhere, so the merge is a real one.
-        Git("switch", "-q", "-c", "claude/Task");
+        Git("switch", "-q", "-c", "feature/Task");
         File.AppendAllText(Path.Combine(_a, "src", "X.cs"), "// task\n");
         Git("add", ".");
         GitWithoutHooks("commit", "-q", "-m", "Task");
@@ -76,7 +76,7 @@ public sealed class GitHookTests : IDisposable
         (int exitCode, string output) = Merge();
         Assert.True(exitCode == 0, output);
         Assert.Equal(["verify.ps1"], Ran(_repo));
-        Assert.Equal("Merge claude/Task", GitOutput("log", "-1", "--format=%s"));
+        Assert.Equal("Merge feature/Task", GitOutput("log", "-1", "--format=%s"));
     }
 
     [WindowsFact]
@@ -107,23 +107,58 @@ public sealed class GitHookTests : IDisposable
         }
     }
 
-    [WindowsFact]
-    public void SessionCommit_OnAClaudeBranchInTheMainCheckout_IsRefusedBeforeTheGate()
+    /// <summary>The refusal names the worktree the work moves to: the branch without its prefix.</summary>
+    [WindowsTheory]
+    [InlineData("feature/Other")]
+    [InlineData("fix/Other")]
+    [InlineData("chore/Other")]
+    public void SessionCommit_OnATaskBranchInTheMainCheckout_IsRefusedBeforeTheGate(string branch)
     {
-        Git("switch", "-q", "claude/Task");
+        Git("switch", "-q", "-c", branch);
         Change(_repo);
         string before = GitOutput("rev-parse", "HEAD");
         (int exitCode, string output) = ScriptRunner.RunWith(_repo, ClaudeSession, "git", "commit", "-q", "-m", "Work");
         Assert.NotEqual(0, exitCode);
         Assert.Contains("ADR 0026", output);
+        Assert.Contains($"git worktree add '.claude/worktrees/Other' '{branch}'", output);
         Assert.Empty(Ran(_repo));
         Assert.Equal(before, GitOutput("rev-parse", "HEAD"));
     }
 
+    /// <summary>
+    /// A claude/ branch is refused too, though no task branch is named so any more (ADR 0099): a
+    /// session that loads none of the project's rules still may. The refusal renames it on the way.
+    /// </summary>
     [WindowsFact]
-    public void OwnerCommit_OnAClaudeBranchInTheMainCheckout_RunsTheGate()
+    public void SessionCommit_OnAClaudeBranchInTheMainCheckout_IsRefusedWithANewName()
     {
-        Git("switch", "-q", "claude/Task");
+        Git("switch", "-q", "-c", "claude/Other");
+        Change(_repo);
+        string before = GitOutput("rev-parse", "HEAD");
+        (int exitCode, string output) = ScriptRunner.RunWith(_repo, ClaudeSession, "git", "commit", "-q", "-m", "Work");
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("ADR 0026", output);
+        Assert.Contains("git branch -m 'claude/Other' 'feature/Other'", output);
+        Assert.Contains("git worktree add '.claude/worktrees/Other' 'feature/Other'", output);
+        Assert.Empty(Ran(_repo));
+        Assert.Equal(before, GitOutput("rev-parse", "HEAD"));
+    }
+
+    /// <summary>Only a task branch is refused in the main checkout: any other is the owner's.</summary>
+    [WindowsFact]
+    public void SessionCommit_OnABranchWithoutATaskPrefixInTheMainCheckout_RunsTheGate()
+    {
+        Git("switch", "-q", "-c", "release/1.0");
+        Change(_repo);
+        (int exitCode, string output) = ScriptRunner.RunWith(_repo, ClaudeSession, "git", "commit", "-q", "-m", "Work");
+        Assert.True(exitCode == 0, output);
+        Assert.Equal(["verify.ps1"], Ran(_repo));
+    }
+
+    [WindowsFact]
+    public void OwnerCommit_OnATaskBranchInTheMainCheckout_RunsTheGate()
+    {
+        Git("switch", "-q", "feature/Task");
         Change(_repo);
         (int exitCode, string output) = ScriptRunner.Run(_repo, gitDir: null, "git", "commit", "-q", "-m", "Work");
         Assert.True(exitCode == 0, output);
@@ -133,7 +168,7 @@ public sealed class GitHookTests : IDisposable
     [WindowsFact]
     public void SessionCommit_InALinkedWorktree_RunsTheGate()
     {
-        Git("worktree", "add", "-q", "wt", "claude/Task");
+        Git("worktree", "add", "-q", "wt", "feature/Task");
         string wt = Path.Combine(_repo, "wt");
         Change(wt);
         (int exitCode, string output) = ScriptRunner.RunWith(wt, ClaudeSession, "git", "commit", "-q", "-m", "Work");
@@ -141,10 +176,12 @@ public sealed class GitHookTests : IDisposable
         Assert.Equal(["verify.ps1"], Ran(wt));
     }
 
-    [WindowsFact]
-    public void SessionMerge_OntoAClaudeBranchInTheMainCheckout_IsRefused()
+    [WindowsTheory]
+    [InlineData("feature/Task")]
+    [InlineData("claude/Task")]
+    public void SessionMerge_OntoATaskBranchInTheMainCheckout_IsRefused(string branch)
     {
-        Git("switch", "-q", "claude/Task");
+        Git("switch", "-q", "-C", branch, "feature/Task");
         (int exitCode, string output) = ScriptRunner.RunWith(_repo, ClaudeSession, "git", "merge", "--no-ff", "main", "-m", "Merge main");
         Assert.NotEqual(0, exitCode);
         Assert.Contains("ADR 0026", output);
@@ -155,7 +192,7 @@ public sealed class GitHookTests : IDisposable
     [WindowsFact]
     public void SessionMerge_IntoMain_RunsTheGate()
     {
-        (int exitCode, string output) = ScriptRunner.RunWith(_repo, ClaudeSession, "git", "merge", "--no-ff", "claude/Task", "-m", "Merge claude/Task");
+        (int exitCode, string output) = ScriptRunner.RunWith(_repo, ClaudeSession, "git", "merge", "--no-ff", "feature/Task", "-m", "Merge feature/Task");
         Assert.True(exitCode == 0, output);
         Assert.Equal(["verify.ps1"], Ran(_repo));
     }
@@ -167,7 +204,7 @@ public sealed class GitHookTests : IDisposable
 
     private (int ExitCode, string Output) Merge()
     {
-        return ScriptRunner.Run(_repo, gitDir: null, "git", "merge", "--no-ff", "claude/Task", "-m", "Merge claude/Task");
+        return ScriptRunner.Run(_repo, gitDir: null, "git", "merge", "--no-ff", "feature/Task", "-m", "Merge feature/Task");
     }
 
     /// <summary>A stand-in for A's verify.ps1: appends its name to ran.txt, then exits.</summary>

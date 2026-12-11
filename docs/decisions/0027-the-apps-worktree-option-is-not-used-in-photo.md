@@ -1,7 +1,7 @@
 # 0027. The desktop app's worktree option is not used in photo; task worktrees are made by hand
 
 Date: 2026-09-30
-Status: accepted 2026-09-30; the absolute core.hooksPath of the main checkout's .githooks/ superseded by 0075
+Status: accepted 2026-09-30; the absolute core.hooksPath of the main checkout's .githooks/ superseded by 0075; the end of renaming generated names superseded by 0099
 Supersedes: 0013 in part (the rename of generated names, "or the one the app opened for the session"); 0019 in part (the desktop app's worktree)
 
 ## Context

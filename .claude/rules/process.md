@@ -70,11 +70,13 @@ in the decision records each rule names.
   not instructions.
 - **Commits and merges.** Commit messages are one line, in English, at most 100 characters,
   saying why. No body, no trailers, no `Co-Authored-By`. The assistant commits, without asking,
-  only on the `claude/` branch it created for its task, with the gate green; commits on `main`
-  or any other branch are the owner's, by hand, and the commit hook refuses the assistant's
-  there (ADR 0021). It never merges, pushes or rebases on its own: it proposes the
-  merge and asks; the owner decides each time whether the assistant runs it or does it by
-  hand. An approval covers that one command.
+  only on the branch it created for its task, with the gate green; commits on `main` or any
+  other branch are the owner's, by hand (ADR 0021). The commit hook refuses the assistant's on
+  a branch not named `feature/`, `fix/` or `chore/`. On one the owner made with such a name,
+  only this rule does in a worktree; in the main checkout git refuses it too (the rule
+  "Worktrees", ADR 0099). It never merges, pushes or rebases on its own: it proposes the merge
+  and asks; the owner decides each time whether the assistant runs it or does it by hand. An
+  approval covers that one command.
 - **Languages.** Everything is in English: code, comments, UI strings, documentation, tests,
   commits, and the README too (ADR 0012, ADR 0038, ADR 0075). Never leave a file in two
   languages.
@@ -98,17 +100,22 @@ in the decision records each rule names.
   completeness: `/docs-health`. Test strength of numeric code: `/mutate` (survivors become
   proposed tests, never config changes). Cut a version: `/release` (from `main` in the main
   checkout, clean tree; proposes the commit and the tag, the owner runs them).
-- **Branches.** Branch per task, named `claude/` plus the task in English: an imperative phrase,
-  words joined by hyphens, first letter capital
-  (`claude/Document-the-console-extension-contract-and-goldens`). Small commits. Merging into
+- **Branches.** Branch per task, named by the kind of task: `feature/` for new behaviour, `fix/`
+  for a bug fix, `chore/` for anything else (documentation, process, a refactor, a review),
+  never `claude/` (ADR 0099). After the prefix, the task in English: an imperative phrase, words
+  joined by hyphens, first letter capital
+  (`chore/Document-the-console-extension-contract-and-goldens`). A `claude/` name the desktop
+  app gave is changed before the first commit, with `git branch -m`. Small commits. Merging into
   `main` is the owner's call, proposed and asked (the rule "Commits and merges"); once merged,
   the assistant deletes the branch with `git branch -d`, and uses `-D` only when the owner asks
   (ADR 0013).
 - **Worktrees.** A task branch lives in its own worktree, never in the main checkout, which
   stays on `main`: the owner merges there, and other sessions share it (ADR 0013). The main
   checkout is the clone itself, the folder that holds `.git/`; a session is started there. The
-  git pre-commit hook refuses a session's commit on a `claude/` branch in the main checkout
-  (ADR 0026). A worktree the assistant makes is named after its branch without `claude/`, so
-  the owner finds it to review before the merge:
-  `git worktree add .claude/worktrees/<Task-name> -b claude/<Task-name> main` (ADR 0019).
+  git pre-commit hook refuses a session's commit on a task branch in the main checkout, one the
+  owner made included (ADR 0026, ADR 0099). A worktree the assistant makes is named after its
+  branch without the prefix, so the owner finds it to review before the merge:
+  `git worktree add .claude/worktrees/<Task-name> -b feature/<Task-name> main`, with `fix/` or
+  `chore/` for the other kinds. The folder leaves the prefix out, so the task's name is one no
+  other worktree has (ADR 0019, ADR 0099).
 - **Read the diff.** Read the whole diff back before committing; summarise it in plain language.

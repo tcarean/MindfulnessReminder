@@ -27,7 +27,8 @@ namespace MindfulnessReminder.ProcessTests;
 /// These tests build a throwaway repository holding two projects, A and B, each with a process.json
 /// and a stub verify.ps1 that records that it ran and exits with a chosen
 /// code. The hooks are the real ones, copied into B, the project the session "started" in. The
-/// repository starts on a claude/ branch, the only kind the assistant may commit on (ADR 0021).
+/// repository starts on a chore/ branch, one of the three kinds the assistant may commit on (ADR
+/// 0021, ADR 0099).
 /// Windows only: the hooks are Windows PowerShell scripts that call cmd, and the settings that
 /// run them name powershell; on Linux these tests are skipped.
 /// </summary>
@@ -47,7 +48,7 @@ public sealed class HookTests : IDisposable
         _temp = Path.Combine(_repo, "tmp");
         Directory.CreateDirectory(_temp);
         Git("init", "-q");
-        Git("symbolic-ref", "HEAD", "refs/heads/claude/Test-the-hooks");
+        Git("symbolic-ref", "HEAD", "refs/heads/chore/Test-the-hooks");
         MakeProject(_a);
         MakeProject(_b);
 
@@ -211,19 +212,58 @@ public sealed class HookTests : IDisposable
         Assert.Equal(["verify.ps1"], Ran(_b));
     }
 
-    /// <summary>A commit on a branch the assistant did not create is the owner's (ADR 0021), before any gate runs.</summary>
+    /// <summary>The three prefixes of a task branch, one per kind of task (ADR 0099).</summary>
+    [WindowsTheory]
+    [InlineData("feature/Remind-when-back-from-idle")]
+    [InlineData("fix/Stop-Space-from-closing-the-reminder")]
+    [InlineData("chore/Review-the-application-code")]
+    public void CommitGate_OnATaskBranch_RunsTheGate(string branch)
+    {
+        Git("symbolic-ref", "HEAD", "refs/heads/" + branch);
+        (int exitCode, string output) = RunCommitGate(cwd: _a, "git commit -m \"Fix a thing\"");
+        Assert.True(exitCode == 0, output);
+        Assert.Equal(["verify.ps1"], Ran(_a));
+    }
+
+    /// <summary>
+    /// A commit on a branch without the prefix of a task is the owner's (ADR 0021), before any gate
+    /// runs; claude/, the one prefix before ADR 0099, is no longer one, and a prefix in other
+    /// letters than its own small ones is none.
+    /// </summary>
     [WindowsTheory]
     [InlineData("main")]
     [InlineData("master")]
-    [InlineData("feature/claude-x")]
-    public void CommitGate_OnABranchNotNamedClaude_IsBlocked(string branch)
+    [InlineData("claude/Task")]
+    [InlineData("release/1.0")]
+    [InlineData("feature")]
+    [InlineData("Feature/Task")]
+    [InlineData("fixes/Task")]
+    [InlineData("old/chore/Task")]
+    public void CommitGate_OnABranchWithoutATaskPrefix_IsBlocked(string branch)
     {
         Git("symbolic-ref", "HEAD", "refs/heads/" + branch);
         (int exitCode, string output) = RunCommitGate(cwd: _a, "git commit -m \"Fix a thing\"");
         Assert.Equal(2, exitCode);
         Assert.Contains("the owner's", output);
-        Assert.Contains(branch, output);
+        Assert.Contains($"is on {branch}. ", output);
         Assert.Empty(Ran(_a));
+    }
+
+    /// <summary>
+    /// The desktop app names the branch of a worktree it opens claude/ plus a name of its own, so
+    /// the refusal there says how a session renames it; on the owner's branches it does not.
+    /// </summary>
+    [WindowsTheory]
+    [InlineData("claude/Task", true)]
+    [InlineData("main", false)]
+    [InlineData("release/1.0", false)]
+    public void CommitGate_OnAClaudeBranch_SaysHowToRenameIt(string branch, bool renamed)
+    {
+        Git("symbolic-ref", "HEAD", "refs/heads/" + branch);
+        (int exitCode, string output) = RunCommitGate(cwd: _a, "git commit -m \"Fix a thing\"");
+        Assert.Equal(2, exitCode);
+        Assert.Equal(renamed, output.Contains("git branch -m feature/Task", StringComparison.Ordinal));
+        Assert.Equal(renamed, output.Contains("git branch -m", StringComparison.Ordinal));
     }
 
     [WindowsFact]
@@ -239,14 +279,14 @@ public sealed class HookTests : IDisposable
         Assert.Empty(Ran(_a));
     }
 
-    /// <summary>The branch is the one of the commit's folder: a worktree on claude/ commits while the main checkout is on main.</summary>
+    /// <summary>The branch is the one of the commit's folder: a worktree on a task branch commits while the main checkout is on main.</summary>
     [WindowsFact]
     public void CommitGate_JudgesTheBranchOfTheCommitsWorktree()
     {
         File.WriteAllText(Path.Combine(_repo, ".gitignore"), "tmp/\nwt/\n");
         Git("add", ".gitignore");
         GitCommit("First");
-        Git("worktree", "add", "-q", "-b", "claude/Other-task", "wt");
+        Git("worktree", "add", "-q", "-b", "fix/Other-task", "wt");
         Git("switch", "-q", "-c", "main");
         string worktreeA = Path.Combine(_repo, "wt", "A");
         MakeProject(worktreeA);

@@ -1,7 +1,7 @@
 # 0035. Adopt the kit's process; CLAUDE.md splits into requirements, decisions and design notes
 
 Date: 2026-10-09
-Status: accepted 2026-10-09; the hooks in the root .githooks/ superseded by 0074; the kit's files synced and never edited here superseded by 0075
+Status: accepted 2026-10-09; the hooks in the root .githooks/ superseded by 0074; the kit's files synced and never edited here superseded by 0075; the claude/ branch of a task superseded by 0099
 
 ## Context
 
