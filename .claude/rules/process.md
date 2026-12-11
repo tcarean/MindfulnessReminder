@@ -76,7 +76,12 @@ in the decision records each rule names.
   only this rule does in a worktree; in the main checkout git refuses it too (the rule
   "Worktrees", ADR 0099). It never merges, pushes or rebases on its own: it proposes the merge
   and asks; the owner decides each time whether the assistant runs it or does it by hand. An
-  approval covers that one command.
+  approval covers that one command, or that one merge with its squash.
+- **Squash and fast-forward.** A merge into `main` first makes the task branch one commit on
+  `main`'s tip, with the gate green, then moves `main` onto it with `git merge --ff-only`
+  (`/wrap-up` step 12). `main`'s history is never rewritten: no command, whatever it would
+  repair, removes or replaces a commit `main` holds; the squash rewrites only the task branch
+  (ADR 0100).
 - **Languages.** Everything is in English: code, comments, UI strings, documentation, tests,
   commits, and the README too (ADR 0012, ADR 0038, ADR 0075). Never leave a file in two
   languages.

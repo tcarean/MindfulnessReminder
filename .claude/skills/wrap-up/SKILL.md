@@ -77,16 +77,26 @@ does not apply.
     on any branch without a task prefix). If the branch is ready to merge into `main`,
     say so, suggest `/code-review main...<branch>` first if it has not run on this work, then
     ask: does the owner want you to run the merge, or will they do it by hand? Do nothing until
-    they answer. The merge is `git merge --no-ff <branch>` in the main checkout, so that the git
-    hooks see it: a fast-forward runs none (ADR 0022, 0026). A merge that brings a change to
-    `scripts/` or the process tests runs them in `pre-merge-commit`: run it in the background
-    too. If a
-    merge you run stops on conflicts, resolve them, `git add` the files and
-    conclude with `git merge --continue`, never `git commit`, which the hook refuses on `main`;
-    a conflict where the two sides meant different things is a question for the owner. If the
-    gate fails only on the merged result (two ADRs with the same number), `git merge --abort`,
-    fix it on the task branch with a commit there, and merge again. Once the merge is done, delete the branch with `git branch -d`; if a worktree
-    holds it, release it first (`git switch --detach` from the session inside that worktree,
-    `git worktree remove <path>` from outside). `-D` only when the owner asks. Never
-    `--no-verify`.
-12. If anything was left unfinished, say so in one list, with what is needed to finish it.
+    they answer; step 12 is the merge. Never `--no-verify`.
+12. Once the owner has said to merge, squash the branch and fast-forward `main` onto it (the
+    rule "Squash and fast-forward", ADR 0100). The first two points happen on the task branch,
+    in its worktree:
+    - If `git merge-base --is-ancestor main HEAD` fails, `main` has moved: `git merge main`.
+      Resolve conflicts here, `git add` the files and conclude with `git merge --continue`; a
+      conflict where the two sides meant different things is a question for the owner. What
+      fails only on the merged result (two ADRs with the same number) is fixed here too.
+    - If the branch has more than one commit over `main`, note its tip
+      (`git rev-parse HEAD`), then `git reset --soft main` and one `git commit` for the whole
+      task. Its hooks run the gate on the very tree `main` becomes: in the background, as in
+      step 11. `git diff <tip> HEAD` prints nothing. If the gate is red or the commit refused,
+      `git reset --soft <tip>` puts the branch back; stop and report.
+    - In the main checkout, on `main` with a clean tree: `git merge --ff-only <branch>`. It
+      runs no hook; the gate of the squash is the one that counts. If it is refused because
+      `main` has moved again, start over; never a merge without `--ff-only`.
+    - On `main`, no `git reset`, `git rebase`, `git commit --amend`, `git branch -f`,
+      `git update-ref` or forced push, not even to undo a merge gone wrong: report it, and the
+      owner decides.
+    - Delete the branch with `git branch -d`; if a worktree holds it, release it first
+      (`git switch --detach` from the session inside that worktree,
+      `git worktree remove <path>` from outside). `-D` only when the owner asks.
+13. If anything was left unfinished, say so in one list, with what is needed to finish it.

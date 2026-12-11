@@ -57,6 +57,8 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 - A task branch is named by the kind of its task, `feature/`, `fix/` or `chore/`, where every
   one used to be `claude/`; the commit hooks know the three prefixes and no longer `claude/`
   (ADR 0099).
+- A task branch enters `main` as one commit, by a squash and a fast-forward, where it used to
+  be a merge commit (ADR 0100).
 
 ## [1.6.0] - 2026-11-27
 
