@@ -67,7 +67,7 @@ does not apply.
     git hook refuses a session's commit there (ADR 0026). The main checkout is where the two
     lines of `git rev-parse --absolute-git-dir --path-format=absolute --git-common-dir` are
     equal. On your task's branch in its own worktree, commit without asking (ADR 0021): one line,
-    English, at most 100 characters, saying why. No body, no trailers, no `Co-Authored-By` (the
+    English, at most 140 characters, saying why. No body, no trailers, no `Co-Authored-By` (the
     summary from step 3 stays in the chat; the "what" is in the diff and, when it warrants one,
     the CHANGELOG). On a branch that changes `scripts/` or the process tests, the commit runs
     the gate twice, in the Claude Code hook and in `pre-commit`, about six minutes and many

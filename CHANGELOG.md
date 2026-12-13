@@ -59,6 +59,7 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
   (ADR 0099).
 - A task branch enters `main` as one commit, by a squash and a fast-forward, where it used to
   be a merge commit (ADR 0100).
+- A commit message may be up to 140 characters long, where the limit was 100 (ADR 0101).
 
 ## [1.6.0] - 2026-11-27
 
