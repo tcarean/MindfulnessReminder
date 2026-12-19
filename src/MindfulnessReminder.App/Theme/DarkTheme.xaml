@@ -35,24 +35,24 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- Surfaces. The green cast is the one the light card already has: this is the app in
-         the dark, not a different app. -->
-    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#1B211F" />
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#2A302E" />
-    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#343B39" />
-    <SolidColorBrush x:Key="SurfacePressedBrush" Color="#202624" />
-    <SolidColorBrush x:Key="SurfaceDisabledBrush" Color="#232826" />
+    <!-- Surfaces. The blue-grey neutrals are those of the owner's Home Productivity Tracker,
+         so the dark windows of the two apps read as one family (ADR 0102). -->
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#191C28" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#242838" />
+    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#2E3348" />
+    <SolidColorBrush x:Key="SurfacePressedBrush" Color="#1D202D" />
+    <SolidColorBrush x:Key="SurfaceDisabledBrush" Color="#202330" />
 
     <!-- Lines. -->
-    <SolidColorBrush x:Key="ControlBorderBrush" Color="#3A423F" />
-    <SolidColorBrush x:Key="ControlBorderHoverBrush" Color="#4E5854" />
-    <SolidColorBrush x:Key="ControlBorderDisabledBrush" Color="#2E3634" />
-    <SolidColorBrush x:Key="SeparatorBrush" Color="#333B38" />
+    <SolidColorBrush x:Key="ControlBorderBrush" Color="#363B51" />
+    <SolidColorBrush x:Key="ControlBorderHoverBrush" Color="#4A516D" />
+    <SolidColorBrush x:Key="ControlBorderDisabledBrush" Color="#2A2E3F" />
+    <SolidColorBrush x:Key="SeparatorBrush" Color="#2E3346" />
 
     <!-- Text. -->
-    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#E6EAE8" />
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#9AA6A2" />
-    <SolidColorBrush x:Key="TextDisabledBrush" Color="#5E6A66" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#E5E7EF" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#959CB7" />
+    <SolidColorBrush x:Key="TextDisabledBrush" Color="#585F7B" />
 
     <!-- Accent, carried over from the reminder window so the two agree. -->
     <SolidColorBrush x:Key="AccentBrush" Color="#2A7A6E" />
@@ -60,7 +60,7 @@
     <SolidColorBrush x:Key="AccentPressedBrush" Color="#21645A" />
     <SolidColorBrush x:Key="AccentFocusBrush" Color="#8FD6C6" />
 
-    <!-- The light theme uses #B3261E, which is all but invisible against #1B211F. A dark
+    <!-- The light theme uses #B3261E, which is all but invisible against #191C28. A dark
          theme takes the error colour up, not down. -->
     <SolidColorBrush x:Key="ErrorBrush" Color="#F2B8B5" />
 
@@ -220,7 +220,7 @@
         <Setter Property="BorderBrush" Value="{StaticResource ControlBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
 
-        <!-- The caret is black by default and simply disappears on #2A302E. -->
+        <!-- The caret is black by default and simply disappears on #242838. -->
         <Setter Property="CaretBrush" Value="{StaticResource TextPrimaryBrush}" />
         <Setter Property="SelectionBrush" Value="{StaticResource AccentBrush}" />
         <Setter Property="SelectionOpacity" Value="0.5" />

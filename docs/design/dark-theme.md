@@ -43,6 +43,14 @@ rules.
 
 See ADR 0064.
 
+**The neutrals are Home Productivity Tracker's.** The backgrounds, lines and text are the
+blue-grey of the owner's other tray app, copied key for key; the teal accent was already common
+to both. A change of shade changes the XAML and `DarkMenuRenderer` together, the menu's
+background, hover, border, separator and texts being the XAML's window background, surface,
+control border, separator and texts.
+
+See ADR 0102.
+
 Rules that are easy to break:
 
 - **Every template carries its own disabled trigger.** The stock greying belongs to the

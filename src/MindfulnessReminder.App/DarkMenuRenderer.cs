@@ -34,19 +34,19 @@ namespace MindfulnessReminder.App;
 /// </summary>
 internal sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
 {
-    private static readonly Color Background = Color.FromArgb(0x1B, 0x21, 0x1F);
+    private static readonly Color Background = Color.FromArgb(0x19, 0x1C, 0x28);
 
-    private static readonly Color BorderColor = Color.FromArgb(0x3A, 0x42, 0x3F);
+    private static readonly Color BorderColor = Color.FromArgb(0x36, 0x3B, 0x51);
 
-    private static readonly Color Hover = Color.FromArgb(0x2A, 0x30, 0x2E);
+    private static readonly Color Hover = Color.FromArgb(0x24, 0x28, 0x38);
 
-    private static readonly Color TextColor = Color.FromArgb(0xE6, 0xEA, 0xE8);
+    private static readonly Color TextColor = Color.FromArgb(0xE5, 0xE7, 0xEF);
 
-    private static readonly Color DisabledTextColor = Color.FromArgb(0x5E, 0x6A, 0x66);
+    private static readonly Color DisabledTextColor = Color.FromArgb(0x58, 0x5F, 0x7B);
 
     private static readonly Color Accent = Color.FromArgb(0x2A, 0x7A, 0x6E);
 
-    private static readonly Color SeparatorColor = Color.FromArgb(0x33, 0x3B, 0x38);
+    private static readonly Color SeparatorColor = Color.FromArgb(0x2E, 0x33, 0x46);
 
     /// <summary>
     /// A renderer whose colour table is dark too, for whatever the overrides below do not

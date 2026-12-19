@@ -17,6 +17,9 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
   `2026-10-26 08:17:09.1234 +02:00 INFO  [11452:1] Coordinator Periodic reminder shown: Ground yourself`.
   The texts of the lines are unchanged; the start line also names the log folder (R-110,
   R-111; ADR 0097).
+- The dark Settings and About windows and the tray menu are a blue-grey instead of a green-grey,
+  the shade of Home Productivity Tracker. The accent and the light reminder window are
+  unchanged (ADR 0102).
 
 ### Added
 
