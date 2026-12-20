@@ -56,29 +56,51 @@
     -->
     <Grid Margin="24,20,24,18">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!--
-            Everything above the buttons scrolls when the window cannot be as tall as what
-            it shows. Its MaxHeight is the work area, set in code, and on a small or
-            heavily scaled screen the three reminders and the pauses are taller than that
-            (668 DIP on 2026-11-26). The message of a refused Save and the two buttons are
+            The switch for all reminders, the same one as in the tray menu. It is outside the
+            part that scrolls, so that on a small screen what greys everything below it is
+            still in view. The grid inside the ScrollViewer is bound to it, not the
+            ScrollViewer itself: greyed settings can still be scrolled through and read. The
+            greying each reminder does of its own boxes goes on working inside that grid,
+            since a control is enabled only when everything around it is.
+        -->
+        <CheckBox Grid.Row="0"
+                  x:Name="RemindersCheck"
+                  Content="Reminders enabled"
+                  FontWeight="SemiBold"
+                  Checked="OnSwitchToggled"
+                  Unchecked="OnSwitchToggled" />
+
+        <Border Grid.Row="1"
+                Height="1"
+                Margin="0,18,0,18"
+                Background="{StaticResource SeparatorBrush}" />
+
+        <!--
+            Everything between that switch and the buttons scrolls when the window cannot be
+            as tall as what it shows. Its MaxHeight is the work area, set in code, and on a
+            small or heavily scaled screen the whole is taller than that (722 DIP on
+            2026-12-20). The message of a refused Save and the two buttons are
             outside the scrolling part, so they stay in view. Where the window fits, no
             bar is drawn and nothing moves. The bar is the dark one of the theme, and its
             left margin is the gap to the boxes, there only while the bar is. PanningMode
             lets a finger drag the content: the screens this is for are often touch screens,
             and the bar is thin.
         -->
-        <ScrollViewer Grid.Row="0"
+        <ScrollViewer Grid.Row="2"
                       x:Name="FieldsScroller"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
                       PanningMode="VerticalOnly"
                       Focusable="False">
-            <Grid>
+            <Grid IsEnabled="{Binding IsChecked, ElementName=RemindersCheck}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -321,7 +343,7 @@
             </Grid>
         </ScrollViewer>
 
-        <TextBlock Grid.Row="1"
+        <TextBlock Grid.Row="3"
                    x:Name="ErrorText"
                    Margin="0,14,0,0"
                    FontSize="11"
@@ -329,7 +351,7 @@
                    TextWrapping="Wrap"
                    Visibility="Collapsed" />
 
-        <StackPanel Grid.Row="2"
+        <StackPanel Grid.Row="4"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Margin="0,22,0,0">

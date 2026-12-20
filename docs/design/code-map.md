@@ -26,17 +26,18 @@
     `idle-reminder.md`.
   - `IntervalSchedule.cs` — the deadline arithmetic for the periodic reminder. No timer, no
     events, no UI. Read "The periodic reminder" below before touching it.
-  - `ReminderSettings.cs` — `record(bool PeriodicEnabled, int IntervalMinutes)` plus nine
-    init-only properties: the unlock switch, the idle switch and its minutes, the three
-    messages, the two pauses and their retry gap. Also the bounds, `Normalize()`, `NormalizeMessage()` and `IsMessageEmpty()`. Everything that builds
-    settings goes through `Normalize`. The properties are init-only rather than more
-    positional parameters so that `new ReminderSettings(true, 30)` goes on meaning what it
-    always meant.
+  - `ReminderSettings.cs` — `record(bool PeriodicEnabled, int IntervalMinutes)` plus ten
+    init-only properties: the switch for all reminders, the unlock switch, the idle switch and
+    its minutes, the three messages, the two pauses and their retry gap. Also the three
+    `...Active` properties, which say whether a reminder runs, the bounds, `Normalize()`,
+    `NormalizeMessage()` and `IsMessageEmpty()`. Everything that builds settings goes through
+    `Normalize`. The properties are init-only rather than more positional parameters so that
+    `new ReminderSettings(true, 30)` goes on meaning what it always meant.
   - `ISettingsStore.cs` / `RegistrySettingsStore.cs` — settings persistence over
     `IRegistryStore`, under the key the auto-start marker already uses.
   - `SettingsCommit.cs` — what Save in the Settings window does once the boxes read: write,
-    then apply, and report a write the registry refused instead of throwing. See "Settings
-    storage".
+    then apply, and report a write the registry refused instead of throwing; and the tray's
+    click on `Reminders enabled`, the same with one switch flipped. See "Settings storage".
   - `TrayTooltip.cs` — the hover text, as a pure function. It is a separate type because of
     the 63-character limit; see "The tray tooltip".
   - `SuppressionPolicy.cs` — `ReminderSuppression` and the pure rule behind the two pause
@@ -109,7 +110,7 @@
   - `RestartRegistration.cs` — the one P/Invoke that registers the executable with Windows for
     a restart after a crash; it returns the HRESULT for the log's start line and nothing acts
     on it.
-  - `TrayIconHost.cs` — the icon and its four-item menu.
+  - `TrayIconHost.cs` — the icon and its five-item menu.
   - `BreakWindow.xaml(.cs)` — the reminder; takes its message in the constructor and has no
     text of its own. `SettingsWindow.xaml(.cs)` — the settings.
     `AboutWindow.xaml(.cs)` — the licence notice, a window rather than a `MessageBox` since

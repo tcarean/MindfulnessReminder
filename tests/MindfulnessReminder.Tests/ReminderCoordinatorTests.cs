@@ -2675,6 +2675,176 @@ public class ReminderCoordinatorTests
         Assert.Equal(["Back from idle after 25 min", "Idle reminder shown: You were away"], _log.Lines);
     }
 
+    // ----- R-130: the switch for all reminders -----
+
+    private static readonly ReminderSettings AllOff = IdleSettings with { RemindersEnabled = false };
+
+    /// <summary>
+    /// The three reminders' own switches are on. Half an hour passes, the user comes back from
+    /// idle, locks and unlocks: each of the three would have appeared.
+    /// </summary>
+    [Fact]
+    public void R130_With_all_reminders_off_nothing_appears_and_no_timer_runs()
+    {
+        using var coordinator = CreateIdleCoordinator(AllOff);
+        coordinator.Start();
+
+        Assert.Null(coordinator.Remaining);
+        Assert.False(_timer.IsRunning);
+
+        Pass(TimeSpan.FromMinutes(45));
+        Touch();
+        _monitor.RaiseLocked();
+        Pass(TimeSpan.FromMinutes(5));
+        _monitor.RaiseUnlocked();
+
+        Assert.Empty(_presenter.Messages);
+        Assert.Null(coordinator.Remaining);
+        Assert.False(_timer.IsRunning);
+        Assert.Equal(0, _activity.ReadCount);
+        Assert.Equal(
+            [
+                "Workstation locked",
+                "Workstation unlocked",
+                "Unlock reminder skipped: all reminders switched off",
+            ],
+            _log.Lines);
+    }
+
+    /// <summary>The stopped timer is not the only thing that keeps a tick from acting.</summary>
+    [Fact]
+    public void R130_A_tick_while_all_reminders_are_off_reads_and_shows_nothing()
+    {
+        using var coordinator = CreateIdleCoordinator(AllOff);
+        coordinator.Start();
+        var reads = _input.ReadCount;
+
+        Pass(TimeSpan.FromMinutes(45));
+        Touch();
+        _timer.RaiseTick();
+
+        Assert.Equal(reads, _input.ReadCount);
+        Assert.Equal(0, _activity.ReadCount);
+        Assert.Empty(_presenter.Messages);
+        Assert.Empty(_log.Lines);
+    }
+
+    [Fact]
+    public void R130_Switching_all_reminders_off_closes_the_open_one()
+    {
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        Pass(TimeSpan.FromMinutes(30));
+        _timer.RaiseTick();
+        Assert.True(_presenter.IsShowing);
+        _log.Clear();
+
+        coordinator.ApplySettings(AllOff);
+
+        Assert.Equal(1, _presenter.CloseCount);
+        Assert.False(_presenter.IsShowing);
+        Assert.False(_timer.IsRunning);
+        Assert.Equal(
+            [
+                "Settings applied: " + DecisionLog.Summary(AllOff),
+                "Open reminder closed: all reminders switched off",
+            ],
+            _log.Lines);
+    }
+
+    [Fact]
+    public void R130_Switching_all_reminders_off_with_none_open_closes_nothing()
+    {
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+
+        coordinator.ApplySettings(AllOff);
+
+        Assert.Equal(0, _presenter.CloseCount);
+        Assert.Equal(["Settings applied: " + DecisionLog.Summary(AllOff)], _log.Lines);
+    }
+
+    /// <summary>Only the switch for all closes a reminder; switching off the one that shows it does not.</summary>
+    [Fact]
+    public void R130_A_save_that_leaves_the_switch_on_leaves_an_open_reminder_open()
+    {
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        Pass(TimeSpan.FromMinutes(30));
+        _timer.RaiseTick();
+
+        coordinator.ApplySettings(IdleSettings with { PeriodicEnabled = false });
+
+        Assert.Equal(0, _presenter.CloseCount);
+        Assert.True(_presenter.IsShowing);
+    }
+
+    /// <summary>
+    /// The example of the requirement: off after 10 minutes, an unlock in between, on again 50
+    /// minutes later. The key pressed right after the switch is no return from those 50 minutes.
+    /// </summary>
+    [Fact]
+    public void R130_Switching_them_on_again_shows_nothing_and_starts_a_whole_interval()
+    {
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        Pass(TimeSpan.FromMinutes(10));
+        coordinator.ApplySettings(AllOff);
+        Pass(TimeSpan.FromMinutes(20));
+        _monitor.RaiseLocked();
+        _monitor.RaiseUnlocked();
+        Pass(TimeSpan.FromMinutes(30));
+
+        coordinator.ApplySettings(IdleSettings);
+
+        Assert.True(_timer.IsRunning);
+        Assert.Equal(TimeSpan.FromMinutes(30), coordinator.Remaining);
+
+        Pass(TimeSpan.FromSeconds(1));
+        Touch();
+        _timer.RaiseTick();
+
+        Assert.Empty(_presenter.Messages);
+
+        Pass(new TimeSpan(0, 29, 59));
+        _timer.RaiseTick();
+
+        Assert.Equal(["Look away from the screen"], _presenter.Messages);
+    }
+
+    [Fact]
+    public void R130_Switching_them_off_forgets_that_a_reminder_was_being_held_back()
+    {
+        using var coordinator = CreateIdleCoordinator();
+        coordinator.Start();
+        _activity.Snapshot = ActivitySnapshot.Idle with { MicrophoneInUse = true };
+        Pass(TimeSpan.FromMinutes(30));
+        _timer.RaiseTick();
+        Assert.Equal(ReminderSuppression.MicrophoneInUse, coordinator.Suppression);
+
+        coordinator.ApplySettings(AllOff);
+
+        Assert.Equal(ReminderSuppression.None, coordinator.Suppression);
+    }
+
+    [Fact]
+    public void R130_A_start_behind_a_lock_with_all_reminders_off_waits_and_then_stops_the_timer()
+    {
+        _monitor.LockState = SessionLockState.Locked;
+        using var coordinator = CreateIdleCoordinator(AllOff);
+        coordinator.Start();
+        Assert.True(_timer.IsRunning);
+
+        Pass(ReminderCoordinator.DefaultLockedStartRefresh);
+        _monitor.LockState = SessionLockState.Unlocked;
+        _timer.RaiseTick();
+
+        Assert.False(_timer.IsRunning);
+        Assert.Null(coordinator.Remaining);
+        Assert.Empty(_presenter.Messages);
+        Assert.Equal(["Workstation locked at the start", "Workstation found unlocked"], _log.Lines);
+    }
+
     private sealed class FakeSessionMonitor : ISessionMonitor
     {
         public bool Started { get; private set; }

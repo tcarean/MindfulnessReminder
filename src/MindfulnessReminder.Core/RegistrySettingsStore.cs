@@ -23,7 +23,7 @@ namespace MindfulnessReminder.Core;
 /// Settings in HKCU, under the same key the auto-start marker already uses -- one key for
 /// everything this app remembers.
 ///
-/// All eleven values are written as strings, the three numbers included, so that
+/// All twelve values are written as strings, the three numbers included, so that
 /// <see cref="IRegistryStore"/> stays the four methods it already had; a DWORD would have
 /// meant a wider interface for the sake of three values. Reading is deliberately forgiving: a
 /// missing value is a fresh machine and a corrupt one is a hand-edited registry, and neither
@@ -33,6 +33,9 @@ public sealed class RegistrySettingsStore : ISettingsStore
 {
     /// <summary>The key <see cref="StartupRegistrar"/> keeps its marker under.</summary>
     public const string KeyPath = StartupRegistrar.SettingsKeyPath;
+
+    /// <summary>The switch for all reminders (R-130), not the periodic one's below.</summary>
+    public const string RemindersEnabledValueName = "RemindersEnabled";
 
     public const string EnabledValueName = "PeriodicRemindersEnabled";
 
@@ -89,7 +92,7 @@ public sealed class RegistrySettingsStore : ISettingsStore
     }
 
     /// <summary>
-    /// Reads the eleven values, each falling back to its default when absent or unparseable,
+    /// Reads the twelve values, each falling back to its default when absent or unparseable,
     /// normalizes the result, and writes to the log what fell back, what was clamped and which
     /// message was cut. A registry error is left for <see cref="Load"/> to catch.
     /// </summary>
@@ -99,6 +102,7 @@ public sealed class RegistrySettingsStore : ISettingsStore
         var defaults = ReminderSettings.Default;
         var fallbacks = new List<string>();
 
+        var remindersEnabled = ReadFlag(RemindersEnabledValueName, defaults.RemindersEnabled, fallbacks);
         var enabled = ReadFlag(EnabledValueName, defaults.PeriodicEnabled, fallbacks);
         var minutes = ReadNumber(IntervalValueName, ReminderSettings.DefaultIntervalMinutes, fallbacks);
 
@@ -108,6 +112,7 @@ public sealed class RegistrySettingsStore : ISettingsStore
         // an empty one is a wiped value, and both land on the default text.
         var read = new ReminderSettings(enabled, minutes)
         {
+            RemindersEnabled = remindersEnabled,
             UnlockEnabled = ReadFlag(UnlockEnabledValueName, defaults.UnlockEnabled, fallbacks),
             UnlockMessage = ReadText(UnlockMessageValueName, defaults.UnlockMessage, fallbacks),
             PeriodicMessage = ReadText(PeriodicMessageValueName, defaults.PeriodicMessage, fallbacks),
@@ -143,6 +148,7 @@ public sealed class RegistrySettingsStore : ISettingsStore
 
         var normalized = settings.Normalize();
 
+        WriteFlag(RemindersEnabledValueName, normalized.RemindersEnabled);
         WriteFlag(EnabledValueName, normalized.PeriodicEnabled);
         WriteNumber(IntervalValueName, normalized.IntervalMinutes);
         WriteFlag(UnlockEnabledValueName, normalized.UnlockEnabled);

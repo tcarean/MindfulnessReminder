@@ -610,6 +610,76 @@ public class ReminderSettingsStoreTests
     }
 
     [Fact]
+    public void R052_The_switch_for_all_reminders_survives_a_round_trip_beside_the_three_others()
+    {
+        var saved = new ReminderSettings(true, 30) { RemindersEnabled = false, IdleEnabled = false };
+
+        Store().Save(saved);
+
+        Assert.Equal(saved, Store().Load());
+    }
+
+    [Fact]
+    public void R050_The_switch_for_all_reminders_is_written_as_a_string_under_its_own_name()
+    {
+        Assert.Equal("RemindersEnabled", RegistrySettingsStore.RemindersEnabledValueName);
+
+        Store().Save(ReminderSettings.Default with { RemindersEnabled = false });
+        Assert.Equal(
+            "0",
+            _registry.GetString(RegistrySettingsStore.KeyPath, RegistrySettingsStore.RemindersEnabledValueName));
+
+        Store().Save(ReminderSettings.Default);
+        Assert.Equal(
+            "1",
+            _registry.GetString(RegistrySettingsStore.KeyPath, RegistrySettingsStore.RemindersEnabledValueName));
+    }
+
+    /// <summary>An upgrade from a build that never wrote it must not silence anyone.</summary>
+    [Fact]
+    public void R051_A_registry_without_the_switch_for_all_reminders_reads_it_as_on()
+    {
+        Store().Save(ReminderSettings.Default with { RemindersEnabled = false });
+        _registry.DeleteValue(RegistrySettingsStore.KeyPath, RegistrySettingsStore.RemindersEnabledValueName);
+
+        Assert.True(Store().Load().RemindersEnabled);
+    }
+
+    [Fact]
+    public void R051_A_hand_edited_switch_for_all_reminders_falls_back_to_on()
+    {
+        _registry.SetString(
+            RegistrySettingsStore.KeyPath,
+            RegistrySettingsStore.RemindersEnabledValueName,
+            "no");
+
+        Assert.True(Store().Load().RemindersEnabled);
+    }
+
+    /// <summary>A reminder is active when both its own switch and the one for all are on.</summary>
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, false)]
+    public void R130_A_reminder_is_active_when_its_own_switch_and_the_one_for_all_are_on(
+        bool all,
+        bool own,
+        bool active)
+    {
+        var settings = new ReminderSettings(own, 30)
+        {
+            RemindersEnabled = all,
+            UnlockEnabled = own,
+            IdleEnabled = own,
+        };
+
+        Assert.Equal(active, settings.PeriodicActive);
+        Assert.Equal(active, settings.UnlockActive);
+        Assert.Equal(active, settings.IdleActive);
+    }
+
+    [Fact]
     public void R050_The_unlock_switch_is_written_as_the_same_one_and_zero_strings_as_the_others()
     {
         Store().Save(new ReminderSettings(true, 30) { UnlockEnabled = false });

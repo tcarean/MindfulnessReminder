@@ -74,8 +74,10 @@ its unlock (`periodic-reminder.md`). With the periodic reminder off and the
 idle one on, the timer therefore ticks for idle alone; `RefreshSuppression` still reads the
 monitor every 10 s then, for `MarkPresent`, and puts `Suppression` back to `None`, since
 nothing is held back and the tooltip must keep to the banner. With the idle reminder off and
-the periodic one on, the same ticks still measure idle, for the restart below. With both off
-no timer runs.
+the periodic one on, the same ticks still measure idle, for the restart below. With both off,
+or with all reminders switched off (`two-reminders.md`, ADR 0103), no timer runs. The stretch
+does not carry over that silence: `ApplySettings` resets the detector, so the first key after
+switching back on is not a return from it.
 
 The input source is an optional constructor argument. Without one the coordinator never sees a
 return and the timer follows the countdown alone, which is what every test written before this

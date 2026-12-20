@@ -151,7 +151,10 @@ public partial class App : WpfApplication
 
         _settingsStore = new RegistrySettingsStore(registry, _settingsLog);
 
-        _tray = new TrayIconHost(autoStart);
+        // The coordinator, which holds the settings in force, is made further down. Until it is,
+        // there is no switch to be off; the menu asks again each time it opens.
+        _tray = new TrayIconHost(autoStart, () => _coordinator?.Settings.RemindersEnabled ?? true);
+        _tray.RemindersToggleRequested += (_, _) => ToggleReminders();
         _tray.ExitRequested += (_, _) => Shutdown();
         _tray.SettingsRequested += (_, _) => ShowSettings();
         _tray.AboutRequested += (_, _) => ShowAbout();
@@ -367,6 +370,34 @@ public partial class App : WpfApplication
     }
 
     /// <summary>
+    /// Switches all reminders off, or on again, at once: the click on the tray menu's item
+    /// (R-131). The rule is Core's, <see cref="SettingsCommit.TryToggleReminders"/>. A write the
+    /// registry refuses changes nothing and is told in a balloon, the menu having closed with
+    /// the click.
+    /// </summary>
+    private void ToggleReminders()
+    {
+        if (_coordinator is not { } coordinator || _settingsStore is not { } store)
+        {
+            return;
+        }
+
+        if (!SettingsCommit.TryToggleReminders(
+                store,
+                coordinator.Settings,
+                coordinator.ApplySettings,
+                _settingsLog))
+        {
+            _tray?.ShowBalloon(VersionInfo.Name, SettingsWindow.SaveRefusedComplaint);
+            return;
+        }
+
+        // An open Settings window was filled in before the click, and its next Save would put
+        // the switch back without a word (R-132).
+        _settingsWindow?.SetRemindersEnabled(coordinator.Settings.RemindersEnabled);
+    }
+
+    /// <summary>
     /// Opens About, or raises the one already open. It was a MessageBox until the dark theme
     /// arrived: a Win32 dialog cannot be themed, and a white About box opening out of a dark
     /// tray menu reads as a different program. Modeless for the same reason Settings is -- a
@@ -403,7 +434,8 @@ public partial class App : WpfApplication
         var text = TrayTooltip.Format(
             VersionInfo.Banner,
             _coordinator?.Remaining,
-            _coordinator?.Suppression ?? ReminderSuppression.None);
+            _coordinator?.Suppression ?? ReminderSuppression.None,
+            _coordinator?.Settings.RemindersEnabled ?? true);
 
         if (text == _tooltip)
         {

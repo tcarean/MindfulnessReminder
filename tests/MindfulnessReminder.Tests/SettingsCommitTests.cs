@@ -73,6 +73,46 @@ public class SettingsCommitTests
         Assert.Empty(_applied);
     }
 
+    private bool Toggle(ReminderSettings current) =>
+        SettingsCommit.TryToggleReminders(new RegistrySettingsStore(_registry, _log), current, _applied.Add, _log);
+
+    /// <summary>
+    /// The tray's click: every other setting is what it was, after the click and after the one
+    /// that undoes it, stored and in force.
+    /// </summary>
+    [Fact]
+    public void R131_A_toggle_flips_the_one_switch_and_keeps_every_other_setting()
+    {
+        var current = new ReminderSettings(true, 45)
+        {
+            UnlockMessage = "Breathe",
+            IdleEnabled = false,
+            IdleMinutes = 10,
+            PauseWhileFullScreen = false,
+            RetrySeconds = 60,
+        };
+        var off = current with { RemindersEnabled = false };
+
+        Assert.True(Toggle(current));
+        Assert.Equal([off], _applied);
+        Assert.Equal(off, new RegistrySettingsStore(_registry).Load());
+
+        Assert.True(Toggle(off));
+        Assert.Equal([off, current], _applied);
+        Assert.Equal(current, new RegistrySettingsStore(_registry).Load());
+    }
+
+    [Fact]
+    public void R131_A_toggle_the_registry_refuses_applies_nothing()
+    {
+        _registry.WriteRefusal = new UnauthorizedAccessException();
+
+        Assert.False(Toggle(ReminderSettings.Default));
+
+        Assert.Empty(_applied);
+        Assert.Equal(["Settings not saved: the registry refused (UnauthorizedAccessException)"], _log.Lines);
+    }
+
     [Fact]
     public void R046_The_refusal_line_names_the_exception_by_its_type()
     {

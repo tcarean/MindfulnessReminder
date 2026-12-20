@@ -23,7 +23,9 @@ namespace MindfulnessReminder.Core;
 /// rules about not stacking windows are written once. Each has its own switch and its own
 /// message in <see cref="ReminderSettings"/>, and they are independent: turning the unlock or
 /// the idle reminder off does not stop the schedule restarting on a return, and turning the
-/// periodic one off does not stop the other two.
+/// periodic one off does not stop the other two. One more switch,
+/// <see cref="ReminderSettings.RemindersEnabled"/>, is over all three: while it is off nothing
+/// is counted or shown, and no tick reads the last input or the activity monitor (R-130).
 ///
 /// An unlock and a return from idle are both a RETURN: the user is back. A return restarts the
 /// schedule, and its reminder takes the place of one left open rather than joining it, so that
@@ -289,11 +291,14 @@ public sealed class ReminderCoordinator : IDisposable
     }
 
     /// <summary>
-    /// Takes settings edited in the dialog. The countdown restarts from zero rather than
+    /// Takes settings edited in the dialog, or the ones in force with the switch for all
+    /// reminders flipped from the tray menu (R-131). The countdown restarts from zero rather than
     /// keeping the time already elapsed: changing 30 minutes to 10 while 25 remain would
     /// otherwise either fire at once or leave the tooltip showing a number the new setting
-    /// cannot explain. The measuring of idle starts anew as well: whoever saved is there.
-    /// Throws <see cref="ObjectDisposedException"/> after <see cref="Dispose"/>.
+    /// cannot explain. The measuring of idle starts anew as well: whoever saved is there. With
+    /// the switch for all reminders off nothing is counted or measured, and a reminder that is
+    /// open or queued is closed (R-130). Throws <see cref="ObjectDisposedException"/> after
+    /// <see cref="Dispose"/>.
     /// </summary>
     /// <param name="settings">The settings to apply; normalized before they are kept.</param>
     public void ApplySettings(ReminderSettings settings)
@@ -319,6 +324,19 @@ public sealed class ReminderCoordinator : IDisposable
         SyncTimer();
         CountdownChanged?.Invoke(this, EventArgs.Empty);
         _log.Write(DecisionLog.SettingsApplied(Settings));
+
+        // Whoever switches everything off wants quiet now: a reminder on screen goes, and one
+        // still waiting out its show delay would otherwise open half a second after the click.
+        // Only this switch does it. A reminder's own switch says what will appear, not what
+        // becomes of the window that is there (R-130, ADR 0103).
+        if (!Settings.RemindersEnabled && _presenter.IsShowing)
+        {
+            _presenter.Close();
+
+            // Closed here, not by the input of someone coming back (R-124).
+            _showingAtLastTick = false;
+            _log.Write(DecisionLog.ClosedAllOff());
+        }
     }
 
     /// <summary>
@@ -357,10 +375,14 @@ public sealed class ReminderCoordinator : IDisposable
         // do with windows, because everything from this line down IS the unlock reminder.
         // That includes a window left open from before the lock, and it includes the
         // activity read -- a reminder that is not going to appear has no reason to walk the
-        // registry to find out whether it would have been held back.
-        if (!Settings.UnlockEnabled)
+        // registry to find out whether it would have been held back. The switch for all
+        // reminders stops it at the same place, under a line of its own: the unlock reminder's
+        // switch may well be on, and the log has to say which of the two it was (R-130).
+        if (!Settings.UnlockActive)
         {
-            _log.Write(DecisionLog.SkippedOff(ReminderKind.Unlock));
+            _log.Write(Settings.RemindersEnabled
+                ? DecisionLog.SkippedOff(ReminderKind.Unlock)
+                : DecisionLog.SkippedAllOff());
             return;
         }
 
@@ -626,7 +648,8 @@ public sealed class ReminderCoordinator : IDisposable
     /// <summary>
     /// What a tick does. Behind a lock it reads and shows nothing, and after a start behind
     /// one it asks whether the workstation is still locked (<see cref="AskAfterLockedStart"/>,
-    /// R-123). Otherwise the last input is read first: one that ends a stretch of the idle
+    /// R-123). With all reminders switched off it does nothing at all (R-130). Otherwise the
+    /// last input is read first: one that ends a stretch of the idle
     /// minutes or more is a return from idle, and that is all the tick then does
     /// (<see cref="HandleIdleReturn"/>). Otherwise, once the deadline has passed, the periodic
     /// reminder is shown, or the one already open is raised; if what the user is in the middle
@@ -644,6 +667,14 @@ public sealed class ReminderCoordinator : IDisposable
         if (_schedule.IsSuspended)
         {
             AskAfterLockedStart();
+            return;
+        }
+
+        // The timer is stopped while all reminders are off, so this tick is not expected
+        // either. One that comes all the same measures nothing: idle is not measured while the
+        // switch is off, so there is no return for it to find (R-130).
+        if (!Settings.RemindersEnabled)
+        {
             return;
         }
 
@@ -873,14 +904,15 @@ public sealed class ReminderCoordinator : IDisposable
 
     /// <summary>
     /// The timer runs only while there is something to count or to watch for: the countdown,
-    /// or, with the idle reminder on, the next input (R-125). With both off, or the workstation
-    /// locked, a tick would have nothing to decide and nothing to redraw. The one exception is
-    /// a start behind a lock, whatever the switches: its ticks ask whether the workstation is
-    /// still locked, until an unlock or a lock is heard (R-123).
+    /// or, with the idle reminder on, the next input (R-125). With both off, all reminders
+    /// switched off (R-130), or the workstation locked, a tick would have nothing to decide and
+    /// nothing to redraw. The one exception is a start behind a lock, whatever the switches: its
+    /// ticks ask whether the workstation is still locked, until an unlock or a lock is heard
+    /// (R-123).
     /// </summary>
     private void SyncTimer()
     {
-        var watchesForIdle = _input is not null && Settings.IdleEnabled && !_schedule.IsSuspended;
+        var watchesForIdle = _input is not null && Settings.IdleActive && !_schedule.IsSuspended;
 
         if (_schedule.IsCountingDown || watchesForIdle || _startedLocked)
         {

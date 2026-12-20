@@ -109,15 +109,25 @@ and 697 with a one-line message of a refused Save (measured on 2026-11-26 by a t
 program that opened the window of the build). That no longer fits every screen: 1366x768 at
 125% and 1920x1080 at 175% leave a work area of about 575 DIP.
 
+Since 2026-12-20 the switch for all reminders, `RemindersCheck`, is on top with a separator under
+it, and the window is 722 DIP, 751 with that message (measured the same way that day). It is in
+a row of its own above the part that scrolls, so it stays in view with the buttons. The grid
+inside the `ScrollViewer` has its `IsEnabled` bound to it, and that greys everything: in WPF a
+control is enabled only when its ancestors are, so the rows' own greying, bound or set in code,
+goes on under it and is back as it was when the switch is ticked. The grid and not the viewer,
+because the wheel does not reach a disabled viewer. Measured with the height limited to 575
+DIP: 177 DIP to scroll, and one notch of the wheel moved the content by 48 with the switch on
+and off alike.
+
 So the window's `MaxHeight` is the work area, set in its constructor, and its rows are in two
-parts. Everything above the buttons sits in a `ScrollViewer` (`FieldsScroller`) in the one star
-row of the outer grid; the message of a refused Save and the buttons are in rows of their own
+parts. Everything between that switch and the buttons sits in a `ScrollViewer`
+(`FieldsScroller`) in the one star row of the outer grid; the message of a refused Save and the buttons are in rows of their own
 under it, so they never scroll away. `SizeToContent` still decides the height where it fits,
 and then the viewer shows no bar and changes nothing. With the height limited to 575 DIP the
-same program measured a bar, 122 DIP to scroll, Save and Cancel in view, and the retry box
-scrolled into view when focused, which is how a refused Save shows the box it names. The bar
-takes 18 DIP from the width, which is why the two one-line hints now wrap as the idle one does.
-`Refuse` also calls `BringIntoView` on the box it names: gaining the focus scrolls a box into
+program of 2026-11-26 measured a bar, 122 DIP to scroll then, Save and Cancel in view, and the
+retry box scrolled into view when focused, which is how a refused Save shows the box it names.
+The bar takes 18 DIP from the width, which is why the two one-line hints now wrap as the idle
+one does. `Refuse` also calls `BringIntoView` on the box it names: gaining the focus scrolls a box into
 view, but a box that has the focus already, left behind by the wheel, stayed out of it (120 DIP
 above the viewport in the same program; at its top edge after the change). The viewer has
 `PanningMode="VerticalOnly"`, so a finger drags the content; that was not tried, there being no

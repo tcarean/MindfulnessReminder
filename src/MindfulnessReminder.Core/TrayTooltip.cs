@@ -54,6 +54,11 @@ public static class TrayTooltip
     /// gives a reason.
     /// </param>
     /// <param name="suppression">Why a reminder is being held back, or None.</param>
+    /// <param name="remindersEnabled">
+    /// The switch for all reminders (R-130). While it is <c>false</c> the tooltip says
+    /// "reminders off" whatever the other two are: a switch forgotten in that position has to
+    /// show without the menu being opened.
+    /// </param>
     /// <returns>
     /// Text such as "Mindfulness Reminder 1.4.0 - next in 30 min", cut to
     /// <see cref="MaxLength"/> characters.
@@ -61,14 +66,16 @@ public static class TrayTooltip
     public static string Format(
         string banner,
         TimeSpan? remaining,
-        ReminderSuppression suppression = ReminderSuppression.None)
+        ReminderSuppression suppression = ReminderSuppression.None,
+        bool remindersEnabled = true)
     {
         ArgumentNullException.ThrowIfNull(banner);
 
-        var text = suppression switch
+        var text = (remindersEnabled, suppression) switch
         {
-            ReminderSuppression.MicrophoneInUse => banner + " - paused while your mic is on",
-            ReminderSuppression.FullScreen => banner + " - paused for full screen",
+            (false, _) => banner + " - reminders off",
+            (_, ReminderSuppression.MicrophoneInUse) => banner + " - paused while your mic is on",
+            (_, ReminderSuppression.FullScreen) => banner + " - paused for full screen",
             _ => remaining is { } left
                 ? banner + " - next in " + MinutesLeft(left) + " min"
                 : banner,

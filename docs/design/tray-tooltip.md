@@ -23,7 +23,25 @@ rather than minutes, and rounding that up would leave the tooltip reading "1 min
 whole of an hour-long call. And between reminders the countdown would be a promise the app
 cannot keep -- the number would run down and nothing would appear.
 
+While all reminders are switched off the tooltip reads `reminders off`, and `Format` looks at
+that switch before the reason and the countdown. Without it the text would be the banner alone,
+which is also what a lock and a periodic reminder switched off give, and a switch forgotten in
+that position would look like an application that is merely waiting.
+
 `App.UpdateTooltip` compares the rendered string before writing it. The countdown ticks every
 second but changes once a minute, and every write is a `Shell_NotifyIcon` call.
 
-See ADR 0059; that a held-back reminder shows its reason is also ADR 0052.
+See ADR 0059; that a held-back reminder shows its reason is also ADR 0052; `reminders off` is
+ADR 0103.
+
+## The menu's two checkboxes
+
+`TrayIconHost` keeps neither state. `Reminders enabled` is asked of a function App hands it,
+which reads the settings in force, and `Run at Windows startup` of the registry, both each time
+the menu opens; so a Save in Settings needs to tell the tray nothing. A click on the first only
+raises `RemindersToggleRequested`. `App.ToggleReminders` does the work, through
+`SettingsCommit.TryToggleReminders`, and then passes the new state to a Settings window that is
+open (`SettingsWindow.SetRemindersEnabled`). The rest follows from the save: `ApplySettings`
+raises `CountdownChanged`, which rewrites the tooltip.
+
+See ADR 0103.

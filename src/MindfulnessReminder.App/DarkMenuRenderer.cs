@@ -135,7 +135,7 @@ internal sealed class DarkMenuRenderer : ToolStripProfessionalRenderer
     }
 
     /// <summary>
-    /// The tick beside "Run at Windows startup". The stock renderer draws it on a pale
+    /// The tick beside "Reminders enabled" and "Run at Windows startup". The stock renderer draws it on a pale
     /// rounded plate that reads as a hole in a dark menu, so the plate becomes the accent
     /// and the glyph becomes white on top of it.
     /// </summary>

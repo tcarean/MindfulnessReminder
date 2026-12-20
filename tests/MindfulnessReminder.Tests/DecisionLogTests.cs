@@ -30,7 +30,7 @@ public class DecisionLogTests
     private const string Banner = "Mindfulness Reminder 1.4.0";
 
     private const string DefaultSummary =
-        "periodic on every 30 min, unlock on, idle on after 20 min, pause for mic on, "
+        "reminders on, periodic on every 30 min, unlock on, idle on after 20 min, pause for mic on, "
         + "pause for full screen on, retry 20 s, "
         + "messages \"Ground yourself\" / \"Ground yourself\" / \"Ground yourself\"";
 
@@ -173,6 +173,7 @@ public class DecisionLogTests
 
         var changed = new ReminderSettings(false, 45)
         {
+            RemindersEnabled = false,
             UnlockEnabled = false,
             UnlockMessage = "Breathe",
             PeriodicMessage = "Stretch",
@@ -185,7 +186,7 @@ public class DecisionLogTests
         };
 
         Assert.Equal(
-            "periodic off every 45 min, unlock off, idle off after 10 min, pause for mic off, "
+            "reminders off, periodic off every 45 min, unlock off, idle off after 10 min, pause for mic off, "
             + "pause for full screen on, retry 60 s, "
             + "messages \"Breathe\" / \"Welcome back\" / \"Stretch\"",
             DecisionLog.Summary(changed));
@@ -198,7 +199,7 @@ public class DecisionLogTests
 
         Assert.Equal(
             [
-                "Settings loaded: " + DefaultSummary + "; defaults used for PeriodicRemindersEnabled, "
+                "Settings loaded: " + DefaultSummary + "; defaults used for RemindersEnabled, PeriodicRemindersEnabled, "
                 + "PeriodicIntervalMinutes, UnlockReminderEnabled, UnlockMessage, PeriodicMessage, "
                 + "IdleReminderEnabled, IdleMinutes, IdleMessage, "
                 + "PauseWhileMicrophoneInUse, PauseWhileFullScreen, PauseRetrySeconds",
@@ -316,7 +317,7 @@ public class DecisionLogTests
         store.Load();
 
         Assert.Equal(
-            "Settings loaded: periodic on every 1 min, unlock on, idle on after 20 min, pause for mic on, "
+            "Settings loaded: reminders on, periodic on every 1 min, unlock on, idle on after 20 min, pause for mic on, "
             + "pause for full screen on, retry 20 s, messages \"" + new string('x', 50)
             + "\" / \"Ground yourself\" / \"" + new string('y', 49) + "\""
             + "; clamped PeriodicIntervalMinutes 0 -> 1"

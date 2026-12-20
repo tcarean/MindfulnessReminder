@@ -104,7 +104,9 @@ Two smaller rules that are easy to break:
   ticks while the idle reminder is on, and after a start behind a lock it ticks whatever the
   switches (`SyncTimer`). Every tick outside a lock, whoever it runs for, reads the last input
   before it looks at the deadline; a tick behind a lock reads none and raises no
-  `CountdownChanged`.
+  `CountdownChanged`. With all reminders switched off (`RemindersEnabled`, ADR 0103) it stops
+  for both, and a tick that comes all the same does nothing; only the wait of a start behind a
+  lock still runs it.
 - `TryConsumeDue` re-arms as it returns true, so a due reminder that cannot be shown (one is
   already on screen) still leaves a sane schedule instead of a deadline stuck in the past
   that fires on every subsequent tick.

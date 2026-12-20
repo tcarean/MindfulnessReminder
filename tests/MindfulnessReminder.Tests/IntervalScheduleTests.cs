@@ -375,6 +375,27 @@ public class IntervalScheduleTests
         Assert.False(schedule.IsCountingDown);
     }
 
+    /// <summary>
+    /// The periodic reminder's own switch is on throughout: the one for all reminders is enough
+    /// to stop the count, and gives the whole interval back when it is on again.
+    /// </summary>
+    [Fact]
+    public void R130_Nothing_is_counted_while_all_reminders_are_off()
+    {
+        var off = ReminderSettings.Default with { RemindersEnabled = false };
+        var schedule = new IntervalSchedule(ReminderSettings.Default);
+        schedule.Restart(T0);
+
+        schedule.Apply(off, T0 + TimeSpan.FromMinutes(10));
+
+        Assert.False(schedule.IsCountingDown);
+        Assert.False(schedule.TryConsumeDue(T0 + TimeSpan.FromMinutes(60)));
+
+        schedule.Apply(ReminderSettings.Default, T0 + TimeSpan.FromMinutes(60));
+
+        Assert.Equal(TimeSpan.FromMinutes(30), schedule.Remaining(T0 + TimeSpan.FromMinutes(60)));
+    }
+
     /// <summary>A postponement lasts until the next thing that sets a deadline, and no longer.</summary>
     [Fact]
     public void R033_A_restart_puts_the_whole_interval_back_over_a_postponement()

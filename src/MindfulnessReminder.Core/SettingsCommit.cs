@@ -18,11 +18,42 @@
 namespace MindfulnessReminder.Core;
 
 /// <summary>
-/// What Save in the Settings window does with the settings it read: they are written to the
-/// store and then applied, and a store that refuses the write stops both (R-044, R-046).
+/// What Save in the Settings window does with the settings it read, and the tray menu's
+/// "Reminders enabled" with the ones in force: they are written to the store and then applied,
+/// and a store that refuses the write stops both (R-044, R-046, R-131).
 /// </summary>
 public static class SettingsCommit
 {
+    /// <summary>
+    /// Flips the switch for all reminders, <see cref="ReminderSettings.RemindersEnabled"/>, and
+    /// keeps every other setting: the click on the tray menu's item (R-131). Written, then
+    /// applied, as <see cref="TrySaveAndApply"/> does with a Save.
+    /// </summary>
+    /// <param name="store">Where the settings are kept between runs; not null.</param>
+    /// <param name="current">The settings in force, whose switch is flipped; not null.</param>
+    /// <param name="apply">
+    /// Puts the settings in force; not null. Called only after the write succeeded.
+    /// </param>
+    /// <param name="log">Where a refusal is written (R-046); <c>null</c> keeps none.</param>
+    /// <returns>
+    /// <c>true</c> when the switch was flipped, stored and applied; <c>false</c> when the store
+    /// refused the write, in which case nothing changed.
+    /// </returns>
+    public static bool TryToggleReminders(
+        ISettingsStore store,
+        ReminderSettings current,
+        Action<ReminderSettings> apply,
+        IDecisionLog? log = null)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+
+        return TrySaveAndApply(
+            store,
+            current with { RemindersEnabled = !current.RemindersEnabled },
+            apply,
+            log);
+    }
+
     /// <summary>
     /// Writes <paramref name="settings"/> to <paramref name="store"/> and, once written, hands
     /// them to <paramref name="apply"/>. An exception that is not a refused write is not

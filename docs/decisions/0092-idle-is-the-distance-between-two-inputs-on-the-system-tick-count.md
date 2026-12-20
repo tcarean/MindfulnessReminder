@@ -1,7 +1,7 @@
 # 0092. A third reminder on the return from idle: idle is the distance between two inputs on the system tick count, the pause switches say what is not idle, and it is measured with the reminder off
 
 Date: 2026-11-26
-Status: accepted 2026-11-26
+Status: accepted 2026-11-26; eleven values, the timer while the idle reminder is on superseded by 0103
 Supersedes: 0046 in part (the timer running only while the schedule counts down); 0049 in part (the two sources of a reminder); 0061 in part (eight values)
 
 ## Context

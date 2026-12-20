@@ -5,7 +5,8 @@ unlock the computer, shows a window that says **Ground yourself** on top of ever
 It does the same when you come back after 20 minutes away from the keyboard and the mouse.
 While you work, it reminds you again every 30 minutes. If you are on a call or in a
 full-screen app, it does not interrupt you. In **Settings...** you can turn each
-reminder off, give each one its own message, and change the two numbers of minutes.
+reminder off, give each one its own message, and change the two numbers of minutes. One click
+in the tray menu turns all of them off, and another turns them back on.
 
 ## Download
 
@@ -46,8 +47,10 @@ same version again empties `artifacts\X.Y.Z\`, and the log with it. To keep the 
 
 ## Using it
 
-- Right-click the tray icon for the menu: **Settings...**, **Run at Windows startup**,
-  **About** and **Exit**.
+- Right-click the tray icon for the menu: **Settings...**, **Reminders enabled**, **Run at
+  Windows startup**, **About** and **Exit**.
+- Untick **Reminders enabled** to turn all reminders off at once, and tick it to turn them back
+  on. See [Turning everything off](#turning-everything-off).
 - The app adds itself to Windows startup on its first run only. If you untick **Run at
   Windows startup**, it stays off.
 - The reminder appears in the middle of the primary monitor, above every other window, with
@@ -55,7 +58,8 @@ same version again empties `artifacts\X.Y.Z\`, and the log with it. To keep the 
   you are typing is not dismissed by accident.
 - Hover over the tray icon to see when the next reminder is due, for example
   `Mindfulness Reminder X.Y.Z - next in 12 min`, or that reminders are paused:
-  `Mindfulness Reminder X.Y.Z - paused while your mic is on`.
+  `Mindfulness Reminder X.Y.Z - paused while your mic is on`. While all reminders are turned
+  off it says `Mindfulness Reminder X.Y.Z - reminders off`.
 - **Settings**, **About** and the tray menu are always dark. The reminder window is light, so
   it stands out over dark windows.
 - If the app crashes after running for at least a minute, Windows starts it again, as long as
@@ -102,6 +106,18 @@ artifacts\X.Y.Z\MindfulnessReminder.exe --preview "Take a slow breath"
 
 This shows the window once and exits. It does not touch the copy in the tray or your
 settings.
+
+## Turning everything off
+
+**Reminders enabled** is one switch for all three reminders. It is in the tray menu, where a
+click works at once, and at the top of **Settings...**, where it takes effect when you save.
+
+While it is off, no reminder appears and nothing is counted. If a reminder is on screen when you
+turn it off, it closes. In **Settings...** everything below the switch is greyed out, but your
+choices are kept: when you turn the reminders on again, each one is as you left it. The countdown
+of the periodic reminder then starts from the beginning.
+
+The switch stays as you left it when you restart the app or the computer.
 
 ## Coming back from idle
 

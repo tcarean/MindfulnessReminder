@@ -63,19 +63,20 @@ public class TrayTooltipTests
     public void R062_The_longest_tooltip_the_app_can_produce_fits_the_tray_limit()
     {
         var longestCountdown = TimeSpan.FromMinutes(ReminderSettings.MaxIntervalMinutes);
-        var shapes = new List<(TimeSpan? Remaining, ReminderSuppression Suppression)>
+        var shapes = new List<(TimeSpan? Remaining, ReminderSuppression Suppression, bool RemindersEnabled)>
         {
-            (null, ReminderSuppression.None),
+            (null, ReminderSuppression.None, true),
+            (null, ReminderSuppression.None, false),
         };
 
         foreach (var suppression in Enum.GetValues<ReminderSuppression>())
         {
-            shapes.Add((longestCountdown, suppression));
+            shapes.Add((longestCountdown, suppression, true));
         }
 
-        foreach (var (remaining, suppression) in shapes)
+        foreach (var (remaining, suppression, remindersEnabled) in shapes)
         {
-            var tooltip = TrayTooltip.Format(VersionInfo.Banner, remaining, suppression);
+            var tooltip = TrayTooltip.Format(VersionInfo.Banner, remaining, suppression, remindersEnabled);
 
             Assert.True(
                 tooltip.Length <= TrayTooltip.MaxLength,
@@ -88,7 +89,7 @@ public class TrayTooltipTests
             // follow the real banner here, to the last character.
             const string ShortBanner = "x";
             var whole = VersionInfo.Banner
-                        + TrayTooltip.Format(ShortBanner, remaining, suppression)[ShortBanner.Length..];
+                        + TrayTooltip.Format(ShortBanner, remaining, suppression, remindersEnabled)[ShortBanner.Length..];
 
             Assert.True(
                 tooltip == whole,
@@ -121,6 +122,30 @@ public class TrayTooltipTests
         Assert.Equal(
             TrayTooltip.Format("x", TimeSpan.FromMinutes(12)),
             TrayTooltip.Format("x", TimeSpan.FromMinutes(12), ReminderSuppression.None));
+    }
+
+    /// <summary>
+    /// With no countdown and nothing held back the tooltip would be the banner, as behind a
+    /// lock. A switch forgotten in the off position has to be visible without opening the menu.
+    /// </summary>
+    [Fact]
+    public void R060_With_all_reminders_off_the_tooltip_says_so()
+    {
+        Assert.Equal(
+            VersionInfo.Banner + " - reminders off",
+            TrayTooltip.Format(VersionInfo.Banner, null, remindersEnabled: false));
+    }
+
+    /// <summary>Nothing is counted or held back while the switch is off, whatever is passed in.</summary>
+    [Theory]
+    [InlineData(ReminderSuppression.None)]
+    [InlineData(ReminderSuppression.MicrophoneInUse)]
+    [InlineData(ReminderSuppression.FullScreen)]
+    public void R060_Reminders_off_wins_over_a_countdown_and_a_pause(ReminderSuppression suppression)
+    {
+        Assert.Equal(
+            "x - reminders off",
+            TrayTooltip.Format("x", TimeSpan.FromMinutes(12), suppression, remindersEnabled: false));
     }
 
     [Fact]

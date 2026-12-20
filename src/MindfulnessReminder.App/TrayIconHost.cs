@@ -21,11 +21,12 @@ using WpfApplication = System.Windows.Application;
 namespace MindfulnessReminder.App;
 
 /// <summary>
-/// The tray icon and its menu: Settings, a checkbox that mirrors the auto-start state,
-/// About, and Exit.
+/// The tray icon and its menu: Settings, the switch for all reminders, a checkbox that mirrors
+/// the auto-start state, About, and Exit.
 ///
-/// The checked state is refreshed every time the menu opens rather than cached, because the
-/// user can change auto-start behind our back from Task Manager's Startup tab.
+/// Both checked states are refreshed every time the menu opens rather than cached, because
+/// the user can change auto-start behind our back from Task Manager's Startup tab, and the
+/// switch for all reminders from the Settings window.
 ///
 /// The tooltip is not static any more -- it carries the countdown to the next reminder, so
 /// the App sets it through <see cref="SetTooltip"/> whenever the coordinator's countdown
@@ -36,7 +37,12 @@ internal sealed class TrayIconHost : IDisposable
     private const string IconResourceUri = "pack://application:,,,/Assets/app.ico";
 
     private readonly IAutoStartManager _autoStart;
+
+    /// <summary>Says whether the switch for all reminders is on; asked each time the menu opens.</summary>
+    private readonly Func<bool> _remindersEnabled;
+
     private readonly NotifyIcon _notifyIcon;
+    private readonly ToolStripMenuItem _remindersItem;
     private readonly ToolStripMenuItem _autoStartItem;
     private readonly Icon _icon;
 
@@ -44,10 +50,24 @@ internal sealed class TrayIconHost : IDisposable
 
     /// <summary>Puts the icon and its menu in the tray, visible at once.</summary>
     /// <param name="autoStart">What the "Run at Windows startup" item reads and sets.</param>
-    public TrayIconHost(IAutoStartManager autoStart)
+    /// <param name="remindersEnabled">
+    /// Says whether the switch for all reminders is on, for the tick of "Reminders enabled"
+    /// (R-131); called here and each time the menu opens. Not null.
+    /// </param>
+    public TrayIconHost(IAutoStartManager autoStart, Func<bool> remindersEnabled)
     {
         ArgumentNullException.ThrowIfNull(autoStart);
+        ArgumentNullException.ThrowIfNull(remindersEnabled);
         _autoStart = autoStart;
+        _remindersEnabled = remindersEnabled;
+
+        // Not CheckOnClick: the click is a request the registry can refuse, and the tick is
+        // what is in force, read again the next time the menu opens.
+        _remindersItem = new ToolStripMenuItem("Reminders enabled")
+        {
+            CheckOnClick = false,
+        };
+        _remindersItem.Click += (_, _) => RemindersToggleRequested?.Invoke(this, EventArgs.Empty);
 
         _autoStartItem = new ToolStripMenuItem("Run at Windows startup")
         {
@@ -72,11 +92,16 @@ internal sealed class TrayIconHost : IDisposable
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(settingsItem);
+        menu.Items.Add(_remindersItem);
         menu.Items.Add(_autoStartItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(aboutItem);
         menu.Items.Add(exitItem);
-        menu.Opening += (_, _) => RefreshAutoStartItem();
+        menu.Opening += (_, _) =>
+        {
+            RefreshRemindersItem();
+            RefreshAutoStartItem();
+        };
 
         // Painted to match the Settings window. The menu is Windows Forms, so the WPF theme
         // does not reach it and the colours are repeated in the renderer; see DarkMenuRenderer.
@@ -94,8 +119,15 @@ internal sealed class TrayIconHost : IDisposable
             Visible = true,
         };
 
+        RefreshRemindersItem();
         RefreshAutoStartItem();
     }
+
+    /// <summary>
+    /// Raised by a click on "Reminders enabled": the user wants the switch for all reminders
+    /// the other way round (R-131).
+    /// </summary>
+    public event EventHandler? RemindersToggleRequested;
 
     public event EventHandler? ExitRequested;
 
@@ -163,6 +195,9 @@ internal sealed class TrayIconHost : IDisposable
 
         RefreshAutoStartItem();
     }
+
+    /// <summary>Sets the tick of "Reminders enabled" from the switch as it is now.</summary>
+    private void RefreshRemindersItem() => _remindersItem.Checked = _remindersEnabled();
 
     /// <summary>Sets the item's tick and text from the auto-start status as it is now.</summary>
     private void RefreshAutoStartItem()

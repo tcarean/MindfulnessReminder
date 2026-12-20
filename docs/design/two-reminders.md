@@ -40,8 +40,24 @@ appear would have been held back.
 
 See ADR 0055 for this paragraph and the two above it.
 
+**One switch is over all of them.** `RemindersEnabled`, added on 2026-12-20, is the tray menu's
+`Reminders enabled` and the first checkbox in Settings. It does not touch the reminders' own
+switches, so switching it back on restores exactly what was there. `PeriodicActive`,
+`UnlockActive` and `IdleActive` are the two switches of a reminder taken together, and they are
+what decides whether something runs: `IntervalSchedule.Restart` asks the first, the unlock gate
+the second, `SyncTimer` the third. `PeriodicEnabled`, `UnlockEnabled` and `IdleEnabled` alone
+are what is stored, shown in Settings and written in the log's summary. `HandleIdleReturn` still
+asks `IdleEnabled`: it is reached only from a tick, and `HandleTick` does nothing while the
+switch for all is off.
+
+`ApplySettings` closes the open or queued reminder when the switch is off, whichever reminder it
+is. No other save closes a window: switching off the reminder that is on screen leaves it there.
+
+See ADR 0103.
+
 Every way out of `HandleUnlock` leaves a line in the decision log, after the `Workstation
-unlocked` line itself: skipped because the switch is off, raised because a window is open
+unlocked` line itself: skipped because the switch is off, or the one for all reminders (two
+different lines), raised because a window is open
 within the debounce, skipped within the debounce (with how long ago the last one was shown),
 skipped for a pause (with the reason), shown (with the message), or shown in place of the open
 one. So an unlock that showed nothing can be explained from the file (ADR 0073). A return from

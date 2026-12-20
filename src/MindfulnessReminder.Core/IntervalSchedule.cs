@@ -75,7 +75,7 @@ public sealed class IntervalSchedule
     /// <param name="now">The current time, from which the interval is counted.</param>
     public void Restart(DateTimeOffset now)
     {
-        _dueAt = _settings.PeriodicEnabled && !_suspended ? now + _settings.Interval : null;
+        _dueAt = _settings.PeriodicActive && !_suspended ? now + _settings.Interval : null;
         _armedSpan = _settings.Interval;
     }
 

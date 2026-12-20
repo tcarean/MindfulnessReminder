@@ -128,16 +128,18 @@ public static class DecisionLog
     /// <summary>Every setting in one line, as the settings lines use it (R-113).</summary>
     /// <param name="settings">The settings to describe; not null.</param>
     /// <returns>
-    /// <c>periodic on every 30 min, unlock on, idle on after 20 min, pause for mic on, pause for
-    /// full screen on, retry 20 s, messages "Ground yourself" / "Ground yourself" / "Ground
-    /// yourself"</c>, with the values in force; the messages are the unlock, the idle and the
-    /// periodic one, in that order.
+    /// <c>reminders on, periodic on every 30 min, unlock on, idle on after 20 min, pause for mic
+    /// on, pause for full screen on, retry 20 s, messages "Ground yourself" / "Ground yourself" /
+    /// "Ground yourself"</c>, with the values in force; the first is the switch for all
+    /// reminders, and the three after it are the reminders' own, whatever the first says. The
+    /// messages are the unlock, the idle and the periodic one, in that order.
     /// </returns>
     public static string Summary(ReminderSettings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
 
-        return "periodic " + OnOff(settings.PeriodicEnabled)
+        return "reminders " + OnOff(settings.RemindersEnabled)
+               + ", periodic " + OnOff(settings.PeriodicEnabled)
                + " every " + Number(settings.IntervalMinutes) + " min, unlock " + OnOff(settings.UnlockEnabled)
                + ", idle " + OnOff(settings.IdleEnabled) + " after " + Number(settings.IdleMinutes) + " min"
                + ", pause for mic " + OnOff(settings.PauseWhileMicrophoneInUse)
@@ -189,6 +191,21 @@ public static class DecisionLog
     /// <param name="kind">Which reminder: the unlock or the idle one.</param>
     /// <returns><c>&lt;kind&gt; reminder skipped: switched off</c>.</returns>
     public static string SkippedOff(ReminderKind kind) => Name(kind) + " skipped: switched off";
+
+    /// <summary>
+    /// An unlock while all reminders are switched off, whatever the unlock reminder's own switch
+    /// says (R-130).
+    /// </summary>
+    /// <returns><c>Unlock reminder skipped: all reminders switched off</c>.</returns>
+    public static string SkippedAllOff()
+        => Name(ReminderKind.Unlock) + " skipped: all reminders switched off";
+
+    /// <summary>
+    /// The reminder, whichever it was, that was open or queued when all reminders were switched
+    /// off (R-130).
+    /// </summary>
+    /// <returns><c>Open reminder closed: all reminders switched off</c>.</returns>
+    public static string ClosedAllOff() => "Open reminder closed: all reminders switched off";
 
     /// <summary>A return within the debounce of the last reminder (R-011, R-121).</summary>
     /// <param name="kind">Which reminder: the unlock or the idle one.</param>
@@ -265,7 +282,10 @@ public static class DecisionLog
     /// <returns>The minutes.</returns>
     private static long HeldMinutes(TimeSpan held) => Math.Max(1, (long)Math.Ceiling(held.TotalMinutes));
 
-    /// <summary>Settings saved from the window and applied at once (R-026).</summary>
+    /// <summary>
+    /// Settings saved and applied at once, from the Settings window (R-026) or by the tray
+    /// menu's "Reminders enabled" (R-131).
+    /// </summary>
     /// <param name="settings">The settings now in force; not null.</param>
     /// <returns><c>Settings applied: &lt;summary&gt;</c>.</returns>
     public static string SettingsApplied(ReminderSettings settings) => "Settings applied: " + Summary(settings);
@@ -329,7 +349,10 @@ public static class DecisionLog
     /// <returns><c>Settings saved: &lt;summary&gt;</c>.</returns>
     public static string SettingsSaved(ReminderSettings settings) => "Settings saved: " + Summary(settings);
 
-    /// <summary>The registry refused the write of a Save in the Settings window (R-046).</summary>
+    /// <summary>
+    /// The registry refused the write of a Save in the Settings window (R-046) or of a click on
+    /// the tray menu's "Reminders enabled" (R-131).
+    /// </summary>
     /// <param name="refusal">The exception the registry threw; not null.</param>
     /// <returns><c>Settings not saved: the registry refused (&lt;type name&gt;)</c>.</returns>
     public static string SettingsSaveRefused(Exception refusal)

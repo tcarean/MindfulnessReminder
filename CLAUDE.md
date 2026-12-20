@@ -3,9 +3,9 @@
 A tray-resident break reminder for Windows. It shows an always-on-top reminder window on
 every workstation unlock, when the user comes back after a while without input, and at a
 configurable interval while the user works -- unless the user is on a call or in a full-screen
-application, in which case it waits. The three reminders have a switch and a message each, and
-all say "Ground yourself" until changed. .NET 8,
-**one package, NLog, for the log** (ADR 0097); everything else is the WindowsDesktop shared
+application, in which case it waits. The three reminders have a switch and a message each, all
+"Ground yourself" until changed, and one switch is over the three (ADR 0103). .NET 8, **one
+package, NLog, for the log** (ADR 0097); everything else is the WindowsDesktop shared
 framework: WPF for the windows, Windows Forms for the tray icon, its menu and `Screen` (ADR 0041).
 
 ## Commands
@@ -128,9 +128,9 @@ Mindfulness Reminder's own; one that extends a process rule names it.
 - **The dark theme is merged per window, never into `Application.Resources`.** Every template
   carries its own disabled trigger; the palette is repeated in `DarkMenuRenderer` and never
   moves into Core (ADR 0064, ADR 0065).
-- **Settings are strings, read forgivingly.** Eleven string values under
-  `HKCU\Software\MindfulnessReminder`, clamped or defaulted on reading, never rejected; the
-  Settings dialog is the one place that refuses (ADR 0061).
+- **Settings are strings, read forgivingly.** Twelve of them, clamped or defaulted on reading,
+  never rejected, under `HKCU\Software\MindfulnessReminder`; only the Settings dialog refuses
+  (ADR 0061). Whether a reminder runs is its `...Active`, not its `...Enabled` (ADR 0103).
 - **The tray tooltip fits 63 characters.** `TrayTooltip` is the pure function that proves it
   (ADR 0059).
 - **User documentation lives in `README.md`, and only there.** It is the single source for it;

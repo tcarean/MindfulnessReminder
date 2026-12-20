@@ -23,6 +23,12 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 
 ### Added
 
+- One switch for all reminders: **Reminders enabled**, in the tray menu, where a click works at
+  once, and at the top of Settings, where everything else is greyed while it is off. Turning it
+  off closes a reminder that is open; the reminders' own switches, minutes and messages are kept.
+  It is stored in a new registry value, `RemindersEnabled`, and the tooltip says `reminders off`
+  meanwhile. The settings lines of the decision log start with `reminders <on|off>` (R-130 to
+  R-132; ADR 0103).
 - A crash is logged at `FATAL` with the exception's stack below the line, and so is an
   exception that ends the process from another thread, which the crash dialog never saw. A
   clean exit writes `Exited after <N> min` (R-114, R-115).

@@ -26,7 +26,10 @@ namespace MindfulnessReminder.Core;
 /// one -- are independent. Each has its own switch and its own message, and no switch has any
 /// say over another: the periodic schedule still restarts on every unlock and on every return
 /// from idle with those reminders turned off, and they still appear with the periodic one
-/// turned off.
+/// turned off. Above the three sits one switch for all of them,
+/// <see cref="RemindersEnabled"/>, which silences everything and changes none of the rest: a
+/// reminder runs when both that switch and its own are on, which is what
+/// <see cref="PeriodicActive"/>, <see cref="UnlockActive"/> and <see cref="IdleActive"/> say.
 ///
 /// The interval is kept as whole minutes because that is the unit the user types and the
 /// unit the tray tooltip counts down in; anything finer would be a number nobody can enter.
@@ -41,7 +44,9 @@ namespace MindfulnessReminder.Core;
 /// "new ReminderSettings(true, 30)" goes on meaning exactly what it meant before they
 /// existed.
 /// </summary>
-/// <param name="PeriodicEnabled">Whether the periodic reminder runs.</param>
+/// <param name="PeriodicEnabled">
+/// The periodic reminder's own switch. Whether it runs is <see cref="PeriodicActive"/>.
+/// </param>
 /// <param name="IntervalMinutes">
 /// The minutes between periodic reminders; <see cref="Normalize"/> clamps it to
 /// <see cref="MinIntervalMinutes"/> to <see cref="MaxIntervalMinutes"/>.
@@ -90,17 +95,35 @@ public sealed record ReminderSettings(bool PeriodicEnabled, int IntervalMinutes)
     public const int MaxMessageLength = 50;
 
     /// <summary>
-    /// What a machine with no saved settings gets: the three reminders on, every 30 minutes,
-    /// idle after 20, both pauses on, and the same message on each. Everything but the two positional values
-    /// comes from the property initializers below rather than from here, so each default is
-    /// written once.
+    /// What a machine with no saved settings gets: the switch for all reminders and the three
+    /// reminders on, every 30 minutes, idle after 20, both pauses on, and the same message on
+    /// each. Everything but the two positional values comes from the property initializers
+    /// below rather than from here, so each default is written once.
     /// </summary>
     public static readonly ReminderSettings Default = new(true, DefaultIntervalMinutes);
 
     /// <summary>
-    /// Whether a reminder appears when the workstation is unlocked. Independent of
-    /// <see cref="PeriodicEnabled"/>, and it has no bearing on the periodic schedule, which
-    /// restarts on every unlock either way.
+    /// The switch for all reminders (R-130). While it is off none of the three appears and
+    /// nothing is counted or measured, whatever their own switches say; those, the numbers and
+    /// the messages are kept, and apply again when it is back on.
+    /// </summary>
+    public bool RemindersEnabled { get; init; } = true;
+
+    /// <summary>Whether the periodic reminder runs: its own switch and the one for all are on.</summary>
+    public bool PeriodicActive => RemindersEnabled && PeriodicEnabled;
+
+    /// <summary>Whether an unlock shows its reminder: its own switch and the one for all are on.</summary>
+    public bool UnlockActive => RemindersEnabled && UnlockEnabled;
+
+    /// <summary>
+    /// Whether a return from idle shows its reminder: its own switch and the one for all are on.
+    /// </summary>
+    public bool IdleActive => RemindersEnabled && IdleEnabled;
+
+    /// <summary>
+    /// The unlock reminder's own switch; whether an unlock shows a reminder is
+    /// <see cref="UnlockActive"/>. Independent of <see cref="PeriodicEnabled"/>, and it has no
+    /// bearing on the periodic schedule, which restarts on every unlock either way.
     /// </summary>
     public bool UnlockEnabled { get; init; } = true;
 
@@ -111,9 +134,10 @@ public sealed record ReminderSettings(bool PeriodicEnabled, int IntervalMinutes)
     public string PeriodicMessage { get; init; } = DefaultMessage;
 
     /// <summary>
-    /// Whether a reminder appears when the user comes back after <see cref="IdleMinutes"/>
-    /// without input (R-121). Independent of the other two switches; with it off a return still
-    /// restarts the periodic countdown (R-122).
+    /// The own switch of the idle reminder, for when the user comes back after
+    /// <see cref="IdleMinutes"/> without input (R-121); whether a return shows it is
+    /// <see cref="IdleActive"/>. Independent of the other two switches; with it off a return
+    /// still restarts the periodic countdown (R-122).
     /// </summary>
     public bool IdleEnabled { get; init; } = true;
 

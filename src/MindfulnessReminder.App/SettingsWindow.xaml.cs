@@ -37,9 +37,9 @@ public partial class SettingsWindow : Window
 {
     /// <summary>
     /// What the window says when the save function reports that the settings were not stored
-    /// (R-046).
+    /// (R-046); the tray says the same when its own click is refused (R-131).
     /// </summary>
-    private const string SaveRefusedComplaint = "The settings could not be saved: Windows refused the change.";
+    internal const string SaveRefusedComplaint = "The settings could not be saved: Windows refused the change.";
 
     /// <summary>Stores and applies the settings Save read; <c>false</c> when they were not stored.</summary>
     private readonly Func<ReminderSettings, bool> _save;
@@ -63,10 +63,13 @@ public partial class SettingsWindow : Window
 
         InitializeComponent();
 
-        // Never taller than the screen: what is above the buttons scrolls instead (R-042).
+        // Never taller than the screen: what is between the switch for all reminders and the
+        // buttons scrolls instead (R-042).
         // The work area is the primary monitor's, the one known before the window has a
         // handle; on a second monitor that is smaller the window can still be too tall.
         MaxHeight = SystemParameters.WorkArea.Height;
+
+        RemindersCheck.IsChecked = current.RemindersEnabled;
 
         UnlockCheck.IsChecked = current.UnlockEnabled;
         UnlockMessageBox.Text = current.UnlockMessage;
@@ -86,6 +89,13 @@ public partial class SettingsWindow : Window
         SyncRetryAvailability();
         SyncIdleMinutesAvailability();
     }
+
+    /// <summary>
+    /// Sets the switch for all reminders after it was changed from the tray menu, so that a Save
+    /// here does not undo that (R-132). Every other box keeps what was typed in it.
+    /// </summary>
+    /// <param name="enabled">The switch as it is now in force.</param>
+    internal void SetRemindersEnabled(bool enabled) => RemindersCheck.IsChecked = enabled;
 
     /// <summary>
     /// The title bar is the one part of this window WPF does not paint, so the dark theme
@@ -110,6 +120,9 @@ public partial class SettingsWindow : Window
     /// <param name="e">The click; not read.</param>
     private void OnSaveClick(object sender, RoutedEventArgs e)
     {
+        // With all reminders off nothing below is going to be used, so no box is refused: a
+        // greyed box could not be corrected without switching everything on again (R-043).
+        var remindersEnabled = RemindersCheck.IsChecked == true;
         var unlockEnabled = UnlockCheck.IsChecked == true;
         var idleEnabled = IdleCheck.IsChecked == true;
         var enabled = EnabledCheck.IsChecked == true;
@@ -124,7 +137,7 @@ public partial class SettingsWindow : Window
         // back to the default text rather than standing in the way of the save.
         if (!TryReadMessage(UnlockMessageBox, out var unlockMessage))
         {
-            if (unlockEnabled)
+            if (remindersEnabled && unlockEnabled)
             {
                 Refuse(MessageComplaint, UnlockMessageBox);
                 return;
@@ -137,7 +150,7 @@ public partial class SettingsWindow : Window
         {
             // The idle minutes have two users: the idle reminder, and the periodic one, whose
             // countdown a return from idle restarts (R-122). With both off nothing reads them.
-            if (idleEnabled || enabled)
+            if (remindersEnabled && (idleEnabled || enabled))
             {
                 Refuse(
                     "Enter a whole number of minutes between "
@@ -155,7 +168,7 @@ public partial class SettingsWindow : Window
 
         if (!TryReadMessage(IdleMessageBox, out var idleMessage))
         {
-            if (idleEnabled)
+            if (remindersEnabled && idleEnabled)
             {
                 Refuse(MessageComplaint, IdleMessageBox);
                 return;
@@ -169,7 +182,7 @@ public partial class SettingsWindow : Window
             // Only an enabled feature needs a usable number. Switching the feature off with
             // rubbish left in the box would otherwise be impossible, which is the one moment
             // the user is least interested in the interval.
-            if (enabled)
+            if (remindersEnabled && enabled)
             {
                 Refuse(
                     "Enter a whole number of minutes between "
@@ -187,7 +200,7 @@ public partial class SettingsWindow : Window
 
         if (!TryReadMessage(PeriodicMessageBox, out var periodicMessage))
         {
-            if (enabled)
+            if (remindersEnabled && enabled)
             {
                 Refuse(MessageComplaint, PeriodicMessageBox);
                 return;
@@ -200,7 +213,7 @@ public partial class SettingsWindow : Window
         {
             // Same rule as the interval, for the same reason: the number only has to be
             // usable if something is going to use it.
-            if (pauseForMicrophone || pauseForFullScreen)
+            if (remindersEnabled && (pauseForMicrophone || pauseForFullScreen))
             {
                 Refuse(
                     "Enter a whole number of seconds between "
@@ -218,6 +231,7 @@ public partial class SettingsWindow : Window
 
         var settings = new ReminderSettings(enabled, minutes)
         {
+            RemindersEnabled = remindersEnabled,
             UnlockEnabled = unlockEnabled,
             UnlockMessage = unlockMessage,
             PeriodicMessage = periodicMessage,
@@ -260,11 +274,11 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Clears the complaint when a reminder is switched on or off: unticking the reminder whose
-    /// box was refused resolves the complaint as much as retyping the box does, and a line left
-    /// on screen until the next Save would be about nothing (R-043).
+    /// Clears the complaint when a reminder, or all of them, is switched on or off: unticking
+    /// the reminder whose box was refused resolves the complaint as much as retyping the box
+    /// does, and a line left on screen until the next Save would be about nothing (R-043).
     /// </summary>
-    /// <param name="sender">The reminder checkbox that changed; not read.</param>
+    /// <param name="sender">The checkbox that changed; not read.</param>
     /// <param name="e">The change; not read.</param>
     private void OnSwitchToggled(object sender, RoutedEventArgs e) => ClearError();
 
