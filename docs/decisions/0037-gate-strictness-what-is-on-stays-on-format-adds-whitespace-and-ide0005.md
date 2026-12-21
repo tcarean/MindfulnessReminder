@@ -1,7 +1,7 @@
 # 0037. Gate strictness: what is on stays on, in Directory.Build.props; dotnet format adds whitespace and IDE0005; the kit's code style and the analyzers stay off
 
 Date: 2026-10-09
-Status: accepted 2026-10-09; comments for the "why" only superseded by 0074 (it carries ADR 0069)
+Status: accepted 2026-10-09; comments for the "why" only superseded by 0074 (it carries ADR 0069); the SDK pin and the target framework superseded by 0104
 
 ## Context
 

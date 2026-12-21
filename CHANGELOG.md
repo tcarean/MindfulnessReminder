@@ -8,6 +8,9 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 
 ### Changed
 
+- The app runs on .NET 10 and needs the .NET 10 Desktop Runtime for x64 in place of .NET 8's,
+  which left support on 2026-11-10. Building it needs the .NET 10 SDK, 10.0.405 or a later
+  10.0.4xx, in place of the .NET 9 SDK (ADR 0104).
 - The log is written with NLog into `Logs\MindfulnessReminder.log` next to the executable, or
   `%LOCALAPPDATA%\MindfulnessReminder\Logs\` when that folder cannot be written. Past 1 MiB it
   goes on in `MindfulnessReminder_01.log`, `_02` and so on, five files kept, where it used to
@@ -69,6 +72,9 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 - A task branch enters `main` as one commit, by a squash and a fast-forward, where it used to
   be a merge commit (ADR 0100).
 - A commit message may be up to 140 characters long, where the limit was 100 (ADR 0101).
+- NuGet's security audit covers the transitive packages too, the default on .NET 10, where it
+  covered only the direct ones: an advisory against any of them fails restore, and with it the
+  gate, CI and the build (ADR 0104).
 
 ## [1.6.0] - 2026-11-27
 

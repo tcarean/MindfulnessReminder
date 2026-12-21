@@ -12,7 +12,7 @@
 
 ## Structure
 
-- `src/MindfulnessReminder.Core/` — `net8.0`, **no UI dependencies**, and one package, NLog,
+- `src/MindfulnessReminder.Core/` — `net10.0`, **no UI dependencies**, and one package, NLog,
   for the log (ADR 0097). Every rule the app has lives here, which is what makes it
   unit-testable; the test project references this and nothing else.
   - `ReminderCoordinator.cs` — the single place that decides when a reminder appears. The
@@ -88,7 +88,7 @@
     take the tray down. In Core so the tests run the real configuration against temp folders
     (ADR 0097). See `logging.md`.
   - `WindowPlacement.cs`, `Version.cs`, `LicenseInfo.cs`, `AutoStartStatus.cs`.
-- `src/MindfulnessReminder.App/` — `net8.0-windows`, `WinExe`, `AssemblyName` is
+- `src/MindfulnessReminder.App/` — `net10.0-windows`, `WinExe`, `AssemblyName` is
   `MindfulnessReminder`, so the binary is `MindfulnessReminder.exe`, and `PlatformTarget` x64,
   so that binary is x64 whatever SDK builds it (ADR 0080). A **thin adapter layer**:
   every file here is either a window or a Windows API behind a Core interface. Nothing here
@@ -130,8 +130,8 @@
     Merged into `SettingsWindow` **alone** (and into `AboutWindow`, since 432edfd: ADR 0064). See "The dark theme".
   - `ImmersiveDarkMode.cs` — the one P/Invoke that darkens a window's title bar.
   - `DarkMenuRenderer.cs` — the same palette again, for the Windows Forms tray menu.
-- `tests/MindfulnessReminder.Tests/` — xUnit, `net8.0`. References **Core only**.
-- `tests/MindfulnessReminder.ProcessTests/` — xUnit, `net8.0`, references no project: the tests of
+- `tests/MindfulnessReminder.Tests/` — xUnit, `net10.0`. References **Core only**.
+- `tests/MindfulnessReminder.ProcessTests/` — xUnit, `net10.0`, references no project: the tests of
   `scripts/`, which start the real scripts and git in throwaway folders under `%TEMP%`. Every
   class carries `Category=Process`, which the gate leaves out unless a change touches
   `scripts/` or this project (ADR 0075).

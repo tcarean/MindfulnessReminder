@@ -1,7 +1,7 @@
 # 0042. Logic in Core, adapters in App: every rule in a library without UI that the tests reference; the App is a thin layer with no unit tests
 
 Date: 2026-10-09
-Status: accepted 2026-10-09
+Status: accepted 2026-10-09; the target frameworks superseded by 0104
 
 ## Context
 

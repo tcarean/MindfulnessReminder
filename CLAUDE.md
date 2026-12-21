@@ -4,9 +4,10 @@ A tray-resident break reminder for Windows. It shows an always-on-top reminder w
 every workstation unlock, when the user comes back after a while without input, and at a
 configurable interval while the user works -- unless the user is on a call or in a full-screen
 application, in which case it waits. The three reminders have a switch and a message each, all
-"Ground yourself" until changed, and one switch is over the three (ADR 0103). .NET 8, **one
-package, NLog, for the log** (ADR 0097); everything else is the WindowsDesktop shared
-framework: WPF for the windows, Windows Forms for the tray icon, its menu and `Screen` (ADR 0041).
+"Ground yourself" until changed, and one switch is over the three (ADR 0103). .NET 10 (ADR
+0104), **one package, NLog, for the log** (ADR 0097); everything else is the WindowsDesktop
+shared framework: WPF for the windows, Windows Forms for the tray icon, its menu and `Screen`
+(ADR 0041).
 
 ## Commands
 
@@ -17,13 +18,13 @@ framework: WPF for the windows, Windows Forms for the tray icon, its menu and `S
   whatever changed.
 - Fast loop, no tests: `... scripts/verify.ps1 -SkipTests`
 - Build: `dotnet build MindfulnessReminder.sln -c Release --nologo` (Windows only: WPF). The
-  SDK is 9.0.318 or a later 9.0.3xx, pinned in `global.json`; the projects target .NET 8
+  SDK is 10.0.405 or a later 10.0.4xx, pinned in `global.json`; the projects target .NET 10
 - Test: `dotnet test MindfulnessReminder.sln -c Release --nologo` (every test; without the
   process tests: `--filter "Category!=Process"`)
 - One test: `dotnet test MindfulnessReminder.sln --filter "FullyQualifiedName~R024"`
 - Format: `dotnet format MindfulnessReminder.sln` (check only: `--verify-no-changes`)
 - See the reminder without locking the machine:
-  `src\MindfulnessReminder.App\bin\Release\net8.0-windows\MindfulnessReminder.exe --preview ["text"]`
+  `src\MindfulnessReminder.App\bin\Release\net10.0-windows\MindfulnessReminder.exe --preview ["text"]`
   (no tray icon, no registry, no timer; with a text, that text after the same normalization a
   saved one gets, R-045)
 - See what the pause checks detect: `... MindfulnessReminder.exe --detect [seconds]`; with a
@@ -44,18 +45,18 @@ framework: WPF for the windows, Windows Forms for the tray icon, its menu and `S
 
 ## Layout
 
-- `src/MindfulnessReminder.Core/` - `net8.0`, no UI dependency: every rule the app has
+- `src/MindfulnessReminder.Core/` - `net10.0`, no UI dependency: every rule the app has
   (`ReminderCoordinator.cs`, `IntervalSchedule.cs`, `IdleReturnDetector.cs`,
   `ReminderSettings.cs`, `SuppressionPolicy.cs`, `TrayTooltip.cs`, `DetectionLog.cs`, the settings store, auto-start,
   placement, version, licence, the log) and the seams the adapters fill. All of it unit tested.
-- `src/MindfulnessReminder.App/` - `net8.0-windows`, `WinExe`, the binary is
+- `src/MindfulnessReminder.App/` - `net10.0-windows`, `WinExe`, the binary is
   `MindfulnessReminder.exe`: the three windows, the tray icon, the dark theme, and one Windows
   API per file behind a Core interface. Nothing here decides anything; none of it is
   unit-tested (ADR 0042).
-- `tests/MindfulnessReminder.Tests/` - `net8.0`, references **Core only**: every rule on
+- `tests/MindfulnessReminder.Tests/` - `net10.0`, references **Core only**: every rule on
   fakes, `RepoInvariantTests`, `LicenseHeaderTests`, `VersionTests`. `tests/testdata/` holds
   an empty manifest: there is no test data.
-- `tests/MindfulnessReminder.ProcessTests/` - `net8.0`, references no project: the tests of
+- `tests/MindfulnessReminder.ProcessTests/` - `net10.0`, references no project: the tests of
   `scripts/`, which run the real scripts and git in throwaway folders under `%TEMP%`; every
   class carries `Category=Process` (ADR 0075).
 - `Directory.Build.props` - `<Version>` and `<Copyright>`, the single place for both (ADR

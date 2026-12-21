@@ -1,7 +1,7 @@
 # 0083. The README links the latest release in a Download section of its own
 
 Date: 2026-11-12
-Status: accepted 2026-11-12
+Status: accepted 2026-11-12; the Desktop Runtime's version superseded by 0104
 Supersedes: 0082 in part (where the sentence stands)
 
 ## Context

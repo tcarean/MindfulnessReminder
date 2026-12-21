@@ -1,7 +1,7 @@
 # 0086. The DPI mode is declared in the manifest
 
 Date: 2026-11-13
-Status: accepted 2026-11-13
+Status: accepted 2026-11-13; the muted analyzer's ID superseded by 0104
 
 ## Context
 

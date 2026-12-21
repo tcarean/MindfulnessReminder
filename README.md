@@ -13,13 +13,13 @@ in the tray menu turns all of them off, and another turns them back on.
 The latest version is on the
 [Releases page](https://github.com/tcarean/MindfulnessReminder/releases/latest), as
 `MindfulnessReminder-X.Y.Z-win-x64.zip`. Unzip it and start `MindfulnessReminder.exe`. You need
-only the .NET 8 Desktop Runtime for x64.
+only the .NET 10 Desktop Runtime for x64.
 
 ## Build and run
 
-You need git, the .NET 9 SDK, 9.0.318 or a later 9.0.3xx (the version `global.json` asks
-for), and the .NET 8 Desktop Runtime for x64, because the app runs on .NET 8. Build from a clone
-of the repository: the tests the build runs first use git.
+You need git, the .NET 10 SDK, 10.0.405 or a later 10.0.4xx (the version `global.json` asks
+for), and the .NET 10 Desktop Runtime for x64, which the app runs on. Build from a clone of the
+repository: the tests the build runs first use git.
 
 From the repository folder:
 

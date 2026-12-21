@@ -1,7 +1,7 @@
 # 0080. The application's executable is x64 whatever SDK builds it: PlatformTarget x64, with no runtime declared
 
 Date: 2026-11-11
-Status: accepted 2026-11-11
+Status: accepted 2026-11-11; the Desktop Runtime's version superseded by 0104
 Supersedes: 0036 in part (the any-CPU publish)
 
 ## Context
