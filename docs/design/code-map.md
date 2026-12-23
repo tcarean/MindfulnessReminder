@@ -147,6 +147,7 @@
   - `ReleaseTests.cs`, `MergePublishTests.cs` — `release.ps1` and the publish merge it uses.
     `DecisionsCheckTests.cs`, `DesignCheckTests.cs` — the two checks of `docs/`.
 - `README.md` — **the** user-facing documentation, and the single source for it.
+  `screenshots/settings.PNG` — the picture of the Settings window it shows (ADR 0105).
 - `Directory.Build.props` — `<Version>` and `<Copyright>` for the whole solution.
 - `LICENSE` — the verbatim GNU GPL v3 text. `THIRD-PARTY-NOTICES.md` — NLog's licence, copied
   next to the executable beside `LICENSE` (R-094).

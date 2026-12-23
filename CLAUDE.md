@@ -71,7 +71,7 @@ shared framework: WPF for the windows, Windows Forms for the tray icon, its menu
   one sequence numbered by date (ADR 0075). `docs/validation.md` + `.json` - no figures, and
   why. `docs/design/` - the explanations, per area, read on demand. `docs/plans/` - approved
   plans. `docs/reviews/` - the findings of each code review, closed one task at a time (ADR
-  0084). `README.md` - the user documentation.
+  0084). `README.md` - the user documentation; `screenshots/` - its picture.
 - The project is the root of its own repository (ADR 0074). `.github/workflows/ci.yml` runs
   the gate, every test included, on every push to `main` and every pull request.
 
@@ -135,15 +135,15 @@ Mindfulness Reminder's own; one that extends a process rule names it.
 - **The tray tooltip fits 63 characters.** `TrayTooltip` is the pure function that proves it
   (ADR 0059).
 - **User documentation lives in `README.md`, and only there.** It is the single source for it;
-  `docs/` explains what the code does and why, for whoever maintains it (ADR 0068). It is
-  written for the people who use the app: what it does, where to download it (a link to the
-  latest release, ADR 0083), the one line that builds it, how to use it, the licence. No
-  process, no design rationale, no version history, no number of the app's own version
+  `docs/` explains what the code does and why, for whoever maintains it (ADR 0068). It presents
+  the app to someone deciding whether to download it: what it does for them, the screenshot in
+  `screenshots/`, the download (a link to the latest release, ADR 0083), the one line that
+  builds it, the licence; not `--detect`, `--preview`, the log or the finer rules (ADR 0105).
+  No process, no design rationale, no version history, no number of the app's own version
   (examples write `X.Y.Z`), no test, class or API names, and no mention of Claude or of the
-  owner (the repository's URL is not one); the licence notice keeps its copyright line
-  (ADR 0077). Plain
-  sentences: no em-dash asides, no bold lead-in on every bullet, no "deliberately", "on
-  purpose", "honest", "happily" or "the whole point" (ADR 0079).
+  owner (the repository's URL is not one); the licence notice keeps its copyright line (ADR
+  0077). Plain sentences: no em-dash asides, no bold lead-in on every bullet, no
+  "deliberately", "on purpose", "honest", "happily" or "the whole point" (ADR 0079).
 
 ## Workflow
 

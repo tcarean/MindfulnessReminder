@@ -1,7 +1,7 @@
 # 0068. User documentation lives in README.md, and only there
 
 Date: 2026-10-09
-Status: accepted 2026-10-09
+Status: accepted 2026-10-09; what the README covers superseded by 0105
 
 ## Context
 

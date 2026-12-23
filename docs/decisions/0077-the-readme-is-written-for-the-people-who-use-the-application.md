@@ -1,7 +1,7 @@
 # 0077. The README is written for the people who use the application
 
 Date: 2026-11-11
-Status: accepted 2026-11-11
+Status: accepted 2026-11-11; what the README holds superseded by 0105
 Supersedes: 0024 in part (the README's summary of the gate); 0059 in part (the README's examples)
 
 ## Context

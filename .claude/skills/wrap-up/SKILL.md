@@ -43,7 +43,9 @@ does not apply.
 7. `docs/plans/`: if a plan was followed, note at its end what deviated and why.
 8. `docs/validation.md`: if figures were re-measured, the date and the output are recorded.
 9. `README.md` is the user documentation: if the change is user-visible (a mode, an option, a
-   window, a switch), the text there describes it. If the change touched `CLAUDE.md`,
+   window, a switch), what it says still holds, and the change is described there when it would
+   help someone choose the app (ADR 0105). If the Settings window looks different, say that
+   `screenshots/settings.PNG` needs a new picture from the owner. If the change touched `CLAUDE.md`,
    `.claude/rules/`, `process.json`, `.claude/settings.json`, `scripts/`, `.claude/skills/` or
    `.claude/agents/`, quote what `README.md` says about the touched piece and fix what no
    longer holds, in this task (ADR 0011). A change to the reminder window is looked at with
