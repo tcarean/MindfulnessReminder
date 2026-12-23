@@ -6,6 +6,8 @@ versions follow [SemVer](https://semver.org/). The version number itself lives i
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-23
+
 ### Changed
 
 - The app runs on .NET 10 and needs the .NET 10 Desktop Runtime for x64 in place of .NET 8's,
